@@ -39,13 +39,20 @@ Chaque panneau envoie ses encodeurs en CC 1 à 16 sur `midiChannel`, vers le por
 
 **SequencerPannel** : chaque rangée suit le schéma `[Séquenceur, Contrôle, Contrôle, Séquenceur]`.
 
-- Séquenceur :
-  - maintenir et tourner (au moins 3 crans) : enregistre un geste, qui boucle au relâchement. En dessous de 3 crans, l'appui compte comme un clic ;
-  - clic : pause ou lecture ;
-  - double-clic : arrête et efface.
+- Séquenceur, à l'arrêt ou en pause :
+  - maintenir et tourner (au moins 3 crans) : enregistre une nouvelle boucle, qui démarre au relâchement ;
+  - tourner : change la valeur à la main.
+- Séquenceur, pendant la lecture (overdub) :
+  - maintenir et tourner : punch-in. Les valeurs sont remplacées sur place, là où on les entend, tant qu'on maintient. L'encodeur passe au rouge ;
+  - tourner : décale toute la boucle vers le haut ou le bas, modulo 128 (127 + 1 = 0) : la forme du mouvement est gardée, rien n'est écrasé contre 0 ou 127. L'encodeur passe à l'orange.
+- Séquenceur, à tout moment :
+  - clic : lecture ou pause ;
+  - double-clic : arrête et efface la boucle ;
+  - annuler : maintenir l'encodeur de contrôle et faire un clic court sur le séquenceur. L'annulation part au relâchement du séquenceur et touche la dernière modification (overdub, décalage ou nouvel enregistrement). Sans boucle, l'annulation ne fait rien ; le double-clic efface donc définitivement. Chaque clic suivant, le contrôle toujours maintenu, annule un niveau de plus, jusqu'à 32. La LED clignote brièvement à chaque annulation.
+- En dessous de 3 crans, un appui compte comme un clic : les crans parasites sont ignorés.
 - Contrôle :
   - tourner : vitesse (de ×8 plus lent à ×8 plus rapide) ;
-  - maintenir et tourner : ordre de lecture (normal, inversé, ping-pong, aléatoire).
+  - maintenir et tourner : ordre de lecture (normal, inversé, ping-pong, aléatoire). La position part du milieu du mode en cours, et il faut 16 crans pour atteindre le bord de la zone et changer de mode. La valeur saute alors au milieu du mode atteint, si bien que chaque changement, dans un sens comme dans l'autre, demande 16 crans.
 
 ## OSC
 
@@ -86,6 +93,8 @@ this.out(knob.id, value);   // CC knob.id + 1 sur le canal du panneau
 - `longPress` : déclenché pendant l'appui ;
 - `click` : clic simple, confirmé après le délai de double-clic ;
 - `doubleClick` : double-clic.
+
+`knob.button.swallowClick()`, appelé pendant un appui, empêche cet appui de produire `click` ou `doubleClick`. C'est utile pour les gestes combinés entre deux encodeurs.
 
 Toute la gestion du temps passe par `common/Clock.js`. Les pas sont planifiés sur une horloge absolue et peuvent être annulés immédiatement.
 

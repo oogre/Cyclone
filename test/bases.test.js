@@ -158,3 +158,13 @@ test("OSC : les messages modifient vraiment le knob affiché (bug corrigé)", ()
   ]);
   assert.equal(knobs[1].value, 42);
 });
+
+test("Button : swallowClick neutralise le clic et le double-clic de cet appui", () => {
+  const { clock, button, events, tap } = setup();
+  button.on("press", () => button.swallowClick());
+  tap();
+  clock.advance(100);
+  tap();
+  clock.advance(1000);
+  assert.deepEqual(events, ["press", "release", "press", "release"]);
+});

@@ -3,6 +3,7 @@
   Chaque rangée de 4 encodeurs : [Séquenceur, Contrôle, Contrôle, Séquenceur].
   Le contrôle de gauche pilote le séquenceur de gauche, celui de droite
   le séquenceur de droite.
+  Annuler : maintenir le contrôle et cliquer sur son séquenceur (un niveau par clic).
 \*----------------------------------------*/
 
 import Pannel from "../../Bases/Pannel.js";
@@ -20,7 +21,16 @@ export default class SequencerPannel extends Pannel {
 
     this.sequencers = this.knobs
       .filter((_, id) => id % 4 === 0 || id % 4 === 3)
-      .map((knob) => new SequencerKnob({ knob, out, clock: this.clock, color: this.conf.COLOR }));
+      .map(
+        (knob, i) =>
+          new SequencerKnob({
+            knob,
+            out,
+            clock: this.clock,
+            color: this.conf.COLOR,
+            isModifierHeld: () => this.controlers[i].knob.pressed,
+          })
+      );
 
     this.sequencers.forEach((sequencer, i) => {
       const controler = this.controlers[i];

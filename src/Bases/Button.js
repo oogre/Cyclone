@@ -14,6 +14,10 @@
   Le prix à payer est la latence du clic simple (DOUBLE_CLICK_DELAY).
   Un appui long n'est jamais compté comme un clic.
 
+  swallowClick() : appelé pendant un appui, cet appui ne produira ni
+  "click" ni "doubleClick" (utile quand il sert à autre chose, par exemple
+  un geste combiné avec un autre encodeur).
+
   Anti-rebond : un appui qui arrive moins de DEBOUNCE ms après un
   relâchement est ignoré (ainsi que le relâchement qui suit). Les
   relâchements ne sont jamais ignorés : le bouton ne peut pas rester
@@ -42,10 +46,16 @@ export default class Button extends EventEmitter {
     this._longTimer = null;
     this._clickTimer = null; // attente d'un éventuel second clic
     this._secondPress = false;
+    this._swallow = false;
   }
 
   get pressed() {
     return this._pressed;
+  }
+
+  /** L'appui en cours ne donnera ni "click" ni "doubleClick". */
+  swallowClick() {
+    if (this._pressed) this._swallow = true;
   }
 
   /** Valeur MIDI reçue : > 0 = appuyé, 0 = relâché. */
@@ -89,6 +99,11 @@ export default class Button extends EventEmitter {
     const long = this._long;
     this.emit("release", { duration: t - this._pressedAt, long });
 
+    if (this._swallow) {
+      this._swallow = false;
+      this._secondPress = false;
+      return;
+    }
     if (long) {
       this._secondPress = false;
       return;
@@ -109,6 +124,6 @@ export default class Button extends EventEmitter {
     this._longTimer?.stop();
     this._clickTimer?.stop();
     this._longTimer = this._clickTimer = null;
-    this._pressed = this._ignored = this._long = this._secondPress = false;
+    this._pressed = this._ignored = this._long = this._secondPress = this._swallow = false;
   }
 }

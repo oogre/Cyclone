@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import MidiFighterTwister, { DeviceDisconnectedError } from "../src/MidiFighterTwister.js";
 import { normalize } from "../src/common/config.js";
 import { createFakeClock, createFakeMidi, NULL_OSC } from "./helpers.js";
+import { STEP } from "../src/CustomPannels/Sequencer/CustomKnobs/Orderer.js";
 
 const TWISTER = "Midi Fighter Twister";
 
@@ -241,7 +242,7 @@ test("Contrôle : maintenir + tourner choisit l'ordre, appliqué au relâchement
   const { mft, twister, clock } = setup();
   const seq = mft.pannels[0].sequencers[0];
   twister.press(1);
-  for (let i = 0; i < 40; i++) twister.turn(1, 1); // zone REVERSE
+  for (let i = 0; i < 20; i++) twister.turn(1, 1); // -> REVERSE
   clock.advance(1000);
   twister.release(1);
   assert.equal(seq.player._order.type, "REVERSE");
@@ -282,4 +283,36 @@ test("Watchdog : rejette quand le Twister est débranché", async () => {
   clock.advance(1000);
   await assert.rejects(watching, DeviceDisconnectedError);
   mft.dispose();
+});
+
+test("Contrôle : recentré à chaque appui, il faut STEP crans pour changer d'ordre", () => {
+  const { mft, twister, clock } = setup();
+  const controler = mft.pannels[0].controlers[0];
+  const turns = (n) => {
+    for (let i = 0; i < Math.abs(n); i++) twister.turn(1, Math.sign(n));
+  };
+  twister.press(1);
+  turns(STEP - 1);
+  assert.equal(controler.order.type, "NORMAL", "STEP - 1 crans : pas encore");
+  turns(1);
+  assert.equal(controler.order.type, "REVERSE", "STEP crans : ordre suivant");
+  assert.equal(controler.orderer.value, 48, "la valeur saute au milieu de REVERSE (32..63)");
+  turns(-(STEP - 1));
+  assert.equal(controler.order.type, "REVERSE", "pas d'aller-retour à la frontière");
+  turns(STEP - 1);
+  turns(STEP);
+  assert.equal(controler.order.type, "PING_PONG", "chaque changement : STEP crans");
+  turns(-STEP);
+  assert.equal(controler.order.type, "REVERSE");
+  clock.advance(1000);
+  twister.release(1);
+  clock.advance(1000);
+  twister.press(1); // l'appui suivant recentre au milieu de REVERSE
+  turns(-(STEP - 1));
+  assert.equal(controler.order.type, "REVERSE", "recentré : STEP - 1 crans ne suffisent pas");
+  turns(-1);
+  assert.equal(controler.order.type, "NORMAL", "dans l'autre sens : ordre précédent");
+  turns(-128);
+  assert.equal(controler.order.type, "NORMAL", "un tour complet de course ramène au même ordre");
+  twister.release(1);
 });

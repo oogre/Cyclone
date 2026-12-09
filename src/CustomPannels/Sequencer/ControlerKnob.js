@@ -18,6 +18,7 @@ const SPEEDER_RETURN_DELAY = 500;
 export default class ControlerKnob extends EventEmitter {
   constructor({ knob, out, clock }) {
     super();
+    this.knob = knob;
     this.clock = clock;
     this.speeder = new Speeder({ knob, out, onChange: (v) => this.emit("speed", v) });
     this.orderer = new Orderer({ knob, out, clock, onChange: (o) => this.emit("order", o) });
