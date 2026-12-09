@@ -47,6 +47,15 @@ export default class MidiFighterTwister {
       longPressDelay: conf.BUTTON.LONG_PRESS_DELAY,
     };
 
+    this.osc =
+      osc ??
+      createOsc({
+        enabled: conf.OSC_ENABLED,
+        input: { enabled: conf.OSC_IN_ENABLED, host: conf.OSC_IN_HOST, port: conf.OSC_IN_PORT },
+        output: { enabled: conf.OSC_OUT_ENABLED, host: conf.OSC_OUT_HOST, port: conf.OSC_OUT_PORT },
+      });
+    const notify = guard("envoi OSC", (address, ...values) => this.osc.send(address, ...values));
+
     this.pannels = conf.PANNELS.filter(({ type }) => {
       if (Pannels[type]) return true;
       log.warn(`type de panneau "${type}" inconnu : ignoré (disponibles : ${Object.keys(Pannels).join(", ")})`);
@@ -61,6 +70,7 @@ export default class MidiFighterTwister {
           clock,
           knobCount: conf.KNOB_PER_BANK,
           button,
+          notify,
         })
     );
     if (this.pannels.length === 0) throw new Error("aucun panneau valide dans la configuration");
@@ -84,14 +94,6 @@ export default class MidiFighterTwister {
       guard("message MIDI", (channel, number, value) => this.handleCC(channel, number, value))
     );
 
-    this.osc =
-      osc ??
-      createOsc({
-        enabled: conf.OSC_ENABLED,
-        inPort: conf.OSC_IN_PORT,
-        outPort: conf.OSC_OUT_PORT,
-        outHost: conf.OSC_OUT_HOST,
-      });
     this.osc.on(
       "message",
       guard("message OSC", (message) =>
@@ -134,6 +136,7 @@ export default class MidiFighterTwister {
     if (this.currentPannel) this.currentPannel.enable = false;
     this._currentPannelId = next;
     this.currentPannel.enable = true;
+    this.osc.send("/pannel/current", next, this.currentPannel.constructor.name);
     log.info(`panneau ${next} (${this.currentPannel.constructor.name})`);
   }
 
@@ -146,8 +149,10 @@ export default class MidiFighterTwister {
   }
 
   /**
-   * Vérifie toutes les `interval` ms que le Twister est branché.
-   * La promesse est rejetée quand il est débranché.
+   * Vérifie toutes les `interval` ms que le Twister est branché (la promesse
+   * est rejetée quand il est débranché), et fait basculer les sorties des
+   * panneaux entre appareil et port virtuel quand un appareil apparaît ou
+   * disparaît.
    */
   watchdog(interval) {
     return new Promise((resolve, reject) => {
@@ -160,7 +165,15 @@ export default class MidiFighterTwister {
           reportError("watchdog", error);
           return interval;
         }
-        if (connected) return interval;
+        if (connected) {
+          // sorties des panneaux : bascule si un appareil est apparu / a disparu
+          try {
+            this.midi.refreshOutputs?.();
+          } catch (error) {
+            reportError("sorties MIDI", error);
+          }
+          return interval;
+        }
         reject(new DeviceDisconnectedError(this.conf.MIDI_DEVICE_NAME));
         return null;
       });

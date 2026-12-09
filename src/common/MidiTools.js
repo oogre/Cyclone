@@ -66,6 +66,9 @@ const dispose = (device) => {
 const portNames = (device) =>
   Array.from({ length: device.getPortCount() }, (_, id) => device.getPortName(id));
 
+/** Index du port `name` vu par ce device (-1 si absent). */
+const findPort = (device, name) => portNames(device).indexOf(name);
+
 // De nouveaux objets à chaque appel : sur macOS, c'est ce qui garantit
 // une liste à jour après un branchement / débranchement.
 export const listPorts = () => {
@@ -91,24 +94,67 @@ export const isConnected = (name) => getID(name).every((id) => id >= 0);
 
 const isChannel = (channel) => Number.isInteger(channel) && channel >= 0 && channel <= 15;
 
+/**
+ * Port de sortie. Si l'appareil est absent, un port virtuel du même nom est
+ * créé. refresh() (appelé par le watchdog) bascule ensuite tout seul :
+ *   - appareil branché après coup  -> du port virtuel vers l'appareil ;
+ *   - appareil débranché           -> retour sur un port virtuel.
+ * L'objet MidiOutput ne change pas : les panneaux ne voient rien. Après une
+ * bascule, la dernière valeur de chaque CC est renvoyée, pour que l'appareil
+ * se retrouve tout de suite dans l'état des encodeurs.
+ */
 export class MidiOutput {
   constructor(name) {
     this.name = name;
-    this.device = new (getBackend().Output)();
-    const id = listPorts().outputs.indexOf(name);
+    this.device = null;
+    this.virtual = true;
+    this._last = new Map(); // "status:data1" -> [status, data1, data2] (CC uniquement)
+    this._open(listPorts().outputs.includes(name));
+    log.info(this.virtual ? `sortie "${name}" introuvable : port virtuel créé` : `sortie "${name}" ouverte`);
+  }
+
+  /** Ouvre l'appareil (real = true) ou un port virtuel, en remplaçant le port actuel. */
+  _open(real) {
+    const device = new (getBackend().Output)();
+    const id = real ? findPort(device, this.name) : -1;
+    if (id >= 0) device.openPort(id);
+    else device.openVirtualPort(this.name);
+    if (this.device) dispose(this.device);
+    this.device = device;
     this.virtual = id < 0;
-    if (this.virtual) {
-      this.device.openVirtualPort(name);
-      log.info(`sortie "${name}" introuvable : port virtuel créé`);
+    return !this.virtual;
+  }
+
+  /**
+   * Bascule entre l'appareil et le port virtuel si la situation a changé.
+   * @param names noms des sorties actuellement présentes (listPorts().outputs)
+   * @returns "device" | "virtual" | null (pas de changement)
+   */
+  refresh(names = listPorts().outputs) {
+    if (!this.device) return null;
+    const present = names.includes(this.name);
+    if (this.virtual && present) {
+      if (!this._open(true)) return null;
+      log.info(`sortie "${this.name}" : appareil branché, bascule vers l'appareil`);
+    } else if (!this.virtual && !present) {
+      this._open(false);
+      log.warn(`sortie "${this.name}" : appareil débranché, retour sur un port virtuel`);
     } else {
-      this.device.openPort(id);
-      log.info(`sortie "${name}" ouverte`);
+      return null;
     }
+    this._replay();
+    return this.virtual ? "virtual" : "device";
+  }
+
+  _replay() {
+    for (const message of this._last.values()) this.device.sendMessage(message);
   }
 
   send(status, data1, data2) {
     if (!this.device) return;
-    this.device.sendMessage([status & 0xff, toMidi(data1), toMidi(data2)]);
+    const message = [status & 0xff, toMidi(data1), toMidi(data2)];
+    if ((status & 0xf0) === MIDI_MESSAGE.CONTROL_CHANGE) this._last.set(`${message[0]}:${message[1]}`, message);
+    this.device.sendMessage(message);
   }
 
   sendCC(channel, number, value) {
@@ -189,6 +235,20 @@ export const openOutput = (name) => {
 export const openInput = (name) => {
   if (!inputs.has(name)) inputs.set(name, new MidiInput(name));
   return inputs.get(name);
+};
+
+/**
+ * Vérifie toutes les sorties ouvertes et bascule celles dont l'appareil est
+ * apparu ou a disparu. Renvoie la liste des changements [{ name, to }].
+ */
+export const refreshOutputs = () => {
+  const names = listPorts().outputs;
+  const changes = [];
+  for (const output of outputs.values()) {
+    const to = output.refresh(names);
+    if (to) changes.push({ name: output.name, to });
+  }
+  return changes;
 };
 
 export const closeAll = () => {

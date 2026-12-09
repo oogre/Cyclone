@@ -1,8 +1,17 @@
 /*----------------------------------------*\
   MFT - OSCHelper.js
-  Serveur / client OSC optionnel, et routeur des messages vers les LED.
+  OSC : envoi des valeurs du Twister, et réception (pilotage des LED).
 
-  Adresses reçues (k = encodeur 0..15) :
+  ENVOI (vers OSC_OUT_HOST:OSC_OUT_PORT) - p = panneau, k = encodeur 0..15
+    /pannel/<p>/knob/<k>/value      v        chaque valeur envoyée en MIDI (0..127)
+    /pannel/<p>/knob/<k>/turn       inc      cran de rotation (+1 / -1)
+    /pannel/<p>/knob/<k>/press | release | click | doubleclick | longpress
+    /pannel/<p>/knob/<k>/state      s        séquenceur : stop | record | play | pause | punch | offset
+    /pannel/<p>/knob/<k>/order      o        séquenceur : NORMAL | REVERSE | PING_PONG | RANDOM
+    /pannel/<p>/knob/<k>/speed      v        séquenceur : vitesse 0..127 (64 = normale)
+    /pannel/current                 p type   panneau affiché
+
+  RÉCEPTION (port OSC_IN_PORT, depuis OSC_IN_HOST : ce Mac par défaut)
     /pannel/<p>/knob/<k>/value       v         anneau 0..127
     /pannel/<p>/knob/<k>/color       r g b     couleur 0..255
     /pannel/<p>/knob/<k>/hue         h         teinte 0..1
@@ -10,12 +19,12 @@
     /pannel/<p>/knob/<k>/rgb/<anim>  [amount]  none|strobe|pulse|brightness|rainbow
     /pannel/<p>/knob/<k>/ring/<anim> [amount]  none|strobe|pulse|brightness
   <p> est un numéro de panneau, ou "current" pour le panneau affiché.
-
-  Si OSC_ENABLED est false, createOsc renvoie un objet inerte.
+  Ne pilote que l'affichage, jamais le MIDI.
 \*----------------------------------------*/
 
 import { Server, Client } from "node-osc";
 import { createLogger } from "../common/logger.js";
+import { reportError } from "../common/guard.js";
 
 const log = createLogger("osc");
 
@@ -26,20 +35,39 @@ const NULL_OSC = Object.freeze({
   close() {},
 });
 
-export const createOsc = ({ enabled = true, inPort, outPort, outHost = "127.0.0.1" } = {}) => {
+/**
+ * @param enabled   interrupteur général (OSC_ENABLED)
+ * @param input     { enabled, host, port } : réception (pilotage des LED)
+ * @param output    { enabled, host, port } : envoi des valeurs
+ */
+export const createOsc = ({ enabled = true, input = {}, output = {} } = {}) => {
   if (!enabled) return NULL_OSC;
-  const server = new Server(inPort, "0.0.0.0", () => log.info(`écoute sur le port ${inPort}`));
-  // Sans ce gestionnaire, un port déjà occupé ferait planter tout le programme.
-  server._sock?.on("error", (error) => log.error(`port ${inPort} : ${error.message} (OSC désactivé)`));
-  server.on("error", (error) => log.warn(error.message));
-  const client = new Client(outHost, outPort);
+  let server = null;
+  let client = null;
+
+  if (input.enabled !== false) {
+    const host = input.host ?? "127.0.0.1";
+    server = new Server(input.port, host, () => log.info(`réception sur ${host}:${input.port}`));
+    // Sans ce gestionnaire, un port déjà occupé ferait planter tout le programme.
+    server._sock?.on("error", (error) => log.error(`réception ${host}:${input.port} : ${error.message} (désactivée)`));
+    server.on("error", (error) => log.warn(error.message));
+  }
+  if (output.enabled !== false) {
+    client = new Client(output.host ?? "127.0.0.1", output.port);
+    client._sock?.on?.("error", (error) => reportError("envoi OSC", error));
+    log.info(`envoi vers ${output.host ?? "127.0.0.1"}:${output.port}`);
+  }
+
   return {
     enabled: true,
-    send: (address, ...values) => client.send(address, ...values, () => {}),
-    on: (event, handler) => server.on(event, handler),
+    send: (address, ...values) => {
+      if (!client) return;
+      client.send(address, ...values, (error) => error && reportError("envoi OSC", error));
+    },
+    on: (event, handler) => server?.on(event, handler),
     close: () => {
-      try { server.close(); } catch {}
-      try { client.close(); } catch {}
+      try { server?.close(); } catch {}
+      try { client?.close(); } catch {}
     },
   };
 };

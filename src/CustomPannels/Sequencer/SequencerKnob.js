@@ -24,7 +24,9 @@
   en dessous, c'est un clic (les crans parasites de l'appui sont ignorés).
 
   Modes : stop -> recorder -> player <-> pause
-  Événement : "stop" quand on revient au mode stop.
+  Événements :
+    "stop"   quand on revient au mode stop
+    "state"  (nom) à chaque changement : stop | record | play | pause | punch | offset
 \*----------------------------------------*/
 
 import { EventEmitter } from "node:events";
@@ -205,6 +207,7 @@ export default class SequencerKnob extends EventEmitter {
     };
     this.knob.color = PUNCH_COLOR;
     this._emit(this._punch.value);
+    this._emitState();
   }
 
   /** Écrit la valeur du punch-in sur la portion de boucle parcourue depuis le dernier appel. */
@@ -234,18 +237,21 @@ export default class SequencerKnob extends EventEmitter {
     this.loop.rebuild();
     this.player.refresh();
     this.knob.color = this.player.color;
+    this._emitState();
   }
 
   // ---------- overdub : décalage ----------
 
   _offsetTurn(inc) {
-    if (!this._offsetTimer) {
+    const starting = !this._offsetTimer;
+    if (starting) {
       this.loop.checkpoint();
       this._offsetAtStart = this.loop.offset;
       this.knob.color = OFFSET_COLOR;
     }
     this._offsetTimer?.stop();
     this._offsetTimer = this.clock.after(OFFSET_IDLE, () => this._endOffsetPass());
+    if (starting) this._emitState();
     this.loop.setOffset(this.loop.offset + inc);
     this.player.refreshOutput();
   }
@@ -257,6 +263,7 @@ export default class SequencerKnob extends EventEmitter {
     // revenu au point de départ : pas de niveau d'annulation pour rien
     if (this.loop.offset === this._offsetAtStart) this.loop.discardCheckpoint();
     this.knob.color = this.current.color;
+    this._emitState();
   }
 
   // ---------- annulation ----------
@@ -316,6 +323,23 @@ export default class SequencerKnob extends EventEmitter {
     return this._current;
   }
 
+  /** Nom de l'état en cours : stop | record | play | pause | punch | offset */
+  get state() {
+    if (this._punch) return "punch";
+    if (this._offsetTimer) return "offset";
+    if (this._current === this.recorder) return "record";
+    if (this._current === this.player) return "play";
+    if (this._current === this.pause) return "pause";
+    return "stop";
+  }
+
+  _emitState() {
+    const state = this.state;
+    if (state === this._lastState) return;
+    this._lastState = state;
+    this.emit("state", state);
+  }
+
   set current(mode) {
     if (this._current === mode) return;
     if (this._current === this.player) {
@@ -325,6 +349,7 @@ export default class SequencerKnob extends EventEmitter {
     this._current?.deactivate();
     this._current = mode;
     mode.activate();
+    this._emitState();
   }
 
   dispose() {

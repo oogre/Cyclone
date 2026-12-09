@@ -59,6 +59,7 @@ export const createFakeMidi = ({ connected = true } = {}) => {
       return outputs.get(name);
     },
     isConnected: () => midi.connected,
+    refreshOutputs: () => [],
     closeAll: () => {},
     /** Simule un message du Twister. */
     receive: (name, channel, number, value) => inputs.get(name).emit("cc", channel, number, value),

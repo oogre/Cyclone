@@ -34,8 +34,16 @@ export default class SequencerPannel extends Pannel {
 
     this.sequencers.forEach((sequencer, i) => {
       const controler = this.controlers[i];
-      controler.on("speed", (value) => (sequencer.speed = value));
-      controler.on("order", (order) => (sequencer.order = order));
+      const id = sequencer.knob.id;
+      controler.on("speed", (value) => {
+        sequencer.speed = value;
+        this.notifyKnob(id, "speed", value);
+      });
+      controler.on("order", (order) => {
+        sequencer.order = order;
+        this.notifyKnob(id, "order", order.type);
+      });
+      sequencer.on("state", (state) => this.notifyKnob(id, "state", state));
       sequencer.on("stop", () => controler.reset());
       sequencer.order = controler.order;
       sequencer.speed = controler.speed;

@@ -334,3 +334,19 @@ test("Séquenceur rapide à vitesse max : la sortie MIDI garde tout, l'anneau du
   assert.ok(toRing <= 101, `anneau limité à ~1 message / 10 ms (${toRing} messages)`);
   assert.equal(mft.pannels[0].knobs[0].value >= 0, true);
 });
+
+test("Watchdog : vérifie aussi les sorties des panneaux à chaque tour", async () => {
+  const { mft, midi, clock } = setup();
+  let refreshes = 0;
+  midi.refreshOutputs = () => {
+    refreshes++;
+    return [];
+  };
+  const watching = mft.watchdog(1000);
+  clock.advance(3000);
+  assert.equal(refreshes, 4);
+  midi.connected = false;
+  clock.advance(1000);
+  await assert.rejects(watching);
+  mft.dispose();
+});
