@@ -31,6 +31,7 @@ Toutes les clés sont facultatives sauf `PANNELS`. Une erreur dans le fichier es
 | `MIDI_DEVICE_NAME` | `"Midi Fighter Twister"` | port MIDI du Twister |
 | `START_DELAY` / `WATCHDOG_INTERVAL` | `1000` | ms |
 | `LOG_LEVEL` | `"info"` | `error`, `warn`, `info`, `debug` |
+| `DISPLAY_INTERVAL` | `10` | ms minimum entre deux valeurs d'anneau envoyées au Twister, par encodeur (`0` = sans limite). N'affecte pas la sortie MIDI |
 | `OSC_ENABLED`, `OSC_IN_PORT`, `OSC_OUT_PORT` | `true`, `3000`, `3001` | OSC |
 | `BUTTON` | `{ DEBOUNCE: 15, DOUBLE_CLICK_DELAY: 250, LONG_PRESS_DELAY: 500 }` | ms |
 | `SIDE_BUTTONS` | `{ "9": "PREV_PANNEL", "12": "NEXT_PANNEL", "10": "RESET" }` | boutons latéraux (CC canal 3) |

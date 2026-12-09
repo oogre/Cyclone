@@ -39,7 +39,7 @@ export default class MidiFighterTwister {
 
     const name = conf.MIDI_DEVICE_NAME;
     this.input = midi.openInput(name);
-    this.display = new Display(midi.openOutput(name));
+    this.display = new Display(midi.openOutput(name), { clock, ringInterval: conf.DISPLAY_INTERVAL });
 
     const button = {
       debounce: conf.BUTTON.DEBOUNCE,
@@ -172,6 +172,7 @@ export default class MidiFighterTwister {
     this._watchdog?.stop();
     this._stopWatchdog?.();
     this.pannels.forEach((pannel) => pannel.dispose());
+    this.display.dispose();
     this.osc.close();
     this.midi.closeAll();
   }

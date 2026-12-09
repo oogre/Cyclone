@@ -316,3 +316,21 @@ test("Contrôle : recentré à chaque appui, il faut STEP crans pour changer d'o
   assert.equal(controler.order.type, "NORMAL", "un tour complet de course ramène au même ordre");
   twister.release(1);
 });
+
+test("Séquenceur rapide à vitesse max : la sortie MIDI garde tout, l'anneau du Twister est limité", () => {
+  const { mft, twister, clock, midi } = setup();
+  twister.press(0);
+  for (let i = 0; i < 100; i++) {
+    twister.turn(0, 1); // geste rapide : un cran par milliseconde
+    clock.advance(1);
+  }
+  twister.release(0);
+  for (let i = 0; i < 63; i++) twister.turn(1, 1); // vitesse max (x8)
+  midi.clear();
+  clock.advance(1000);
+  const toInstrument = midi.sent.filter((m) => m.port === "seq" && m.number === 1).length;
+  const toRing = midi.sent.filter((m) => m.port === TWISTER && m.channel === 0 && m.number === 0).length;
+  assert.ok(toInstrument > 500, `sortie MIDI complète (${toInstrument} messages)`);
+  assert.ok(toRing <= 101, `anneau limité à ~1 message / 10 ms (${toRing} messages)`);
+  assert.equal(mft.pannels[0].knobs[0].value >= 0, true);
+});

@@ -72,7 +72,10 @@ test("Button : doublons ignorés, rebond ignoré, jamais bloqué enfoncé", () =
 
 const createDisplay = () => {
   const sent = [];
-  return { sent, display: new Display((channel, number, value) => sent.push([channel, number, value])) };
+  return {
+    sent,
+    display: new Display((channel, number, value) => sent.push([channel, number, value]), { ringInterval: 0 }),
+  };
 };
 
 test("Pixel : n'écrit que s'il est actif, restaure tout à l'activation", () => {
@@ -167,4 +170,24 @@ test("Button : swallowClick neutralise le clic et le double-clic de cet appui", 
   tap();
   clock.advance(1000);
   assert.deepEqual(events, ["press", "release", "press", "release"]);
+});
+
+test("Display : valeur d'anneau limitée à une toutes les 10 ms, la dernière part toujours", () => {
+  const clock = createFakeClock();
+  const sent = [];
+  const display = new Display((c, n, v) => sent.push([c, n, v]), { clock, ringInterval: 10 });
+  for (let v = 0; v < 100; v++) {
+    display.write(4, "ring", v); // 100 valeurs en 1 ms
+    if (v % 10 === 9) clock.advance(0.1);
+  }
+  display.write(5, "ring", 1); // un autre encodeur n'est pas retardé
+  display.write(4, "color", 30); // la couleur n'est pas retardée
+  assert.deepEqual(sent, [[0, 4, 0], [0, 5, 1], [1, 4, 30]]);
+  clock.advance(10);
+  assert.deepEqual(sent.at(-1), [0, 4, 99], "la dernière valeur est envoyée");
+  assert.equal(sent.filter(([c, n]) => c === 0 && n === 4).length, 2);
+  clock.advance(100);
+  assert.equal(sent.filter(([c, n]) => c === 0 && n === 4).length, 2, "rien de plus ensuite");
+  display.write(4, "ring", 7); // intervalle écoulé : envoi immédiat
+  assert.deepEqual(sent.at(-1), [0, 4, 7]);
 });

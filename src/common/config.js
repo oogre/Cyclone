@@ -27,6 +27,7 @@ export const DEFAULTS = Object.freeze({
   WATCHDOG_INTERVAL: 1000,
   LOG_LEVEL: "info",
   KNOB_PER_BANK: 16,
+  DISPLAY_INTERVAL: 10, // ms minimum entre deux valeurs d'anneau envoyées au Twister (0 = sans limite)
   OSC_ENABLED: true,
   OSC_IN_PORT: 3000,
   OSC_OUT_PORT: 3001,
@@ -92,6 +93,7 @@ export const normalize = (raw, file = "conf.json") => {
   for (const key of ["START_DELAY", "WATCHDOG_INTERVAL"])
     if (!isInt(conf[key], 0, 60000)) problems.push(`${key} doit être un entier entre 0 et 60000 (ms)`);
   if (!isInt(conf.KNOB_PER_BANK, 1, 16)) problems.push("KNOB_PER_BANK doit être un entier entre 1 et 16");
+  if (!isInt(conf.DISPLAY_INTERVAL, 0, 1000)) problems.push("DISPLAY_INTERVAL doit être un entier entre 0 et 1000 (ms)");
   for (const key of ["OSC_IN_PORT", "OSC_OUT_PORT"])
     if (!isInt(conf[key], 1, 65535)) problems.push(`${key} doit être un numéro de port (1..65535)`);
   for (const key of Object.keys(DEFAULTS.BUTTON))
