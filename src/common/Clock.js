@@ -13,18 +13,23 @@
   Toutes les tâches renvoient un handle avec stop() qui annule
   immédiatement : plus de boucle "fantôme" qui termine son pas en cours.
 
+  Une erreur dans une tâche est consignée (onError) au lieu de faire planter
+  le programme : une boucle en erreur s'arrête, les autres continuent.
+
   L'horloge est injectable (now / setTimer / clearTimer) pour les tests.
 \*----------------------------------------*/
 
 import { now as defaultNow } from "./tools.js";
+import { reportError } from "./guard.js";
 
 // Si on prend plus de retard que ça (ordinateur en veille, processus gelé),
 // on se recale sur l'heure actuelle au lieu de rattraper tous les pas d'un coup.
 const MAX_LATENESS = 250;
 
 export default class Clock {
-  constructor({ now = defaultNow, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  constructor({ now = defaultNow, setTimer = setTimeout, clearTimer = clearTimeout, onError = reportError } = {}) {
     this.now = now;
+    this.onError = onError;
     this._setTimer = setTimer;
     this._clearTimer = clearTimer;
   }
@@ -32,7 +37,11 @@ export default class Clock {
   after(delay, fn) {
     let timer = this._setTimer(() => {
       timer = null;
-      fn();
+      try {
+        fn();
+      } catch (error) {
+        this.onError("minuterie", error);
+      }
     }, Math.max(0, delay));
     return {
       stop: () => {
@@ -58,7 +67,15 @@ export default class Clock {
     const tick = () => {
       timer = null;
       if (!running) return;
-      const delay = step(next);
+      let delay;
+      try {
+        delay = step(next);
+      } catch (error) {
+        // cette boucle s'arrête, le reste du programme continue
+        running = false;
+        this.onError("boucle", error);
+        return;
+      }
       if (!running) return; // step a pu appeler stop()
       if (delay === null || delay === undefined || !Number.isFinite(delay)) {
         running = false;

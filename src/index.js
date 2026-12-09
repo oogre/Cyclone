@@ -8,6 +8,7 @@
 import { loadConfig } from "./common/config.js";
 import { setLevel, createLogger } from "./common/logger.js";
 import { wait } from "./common/tools.js";
+import { reportError } from "./common/guard.js";
 import MidiFighterTwister, { DeviceDisconnectedError } from "./MidiFighterTwister.js";
 
 const log = createLogger("main");
@@ -24,6 +25,12 @@ const shutdown = (code) => {
 
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
+
+// Dernier filet : une erreur qui aurait échappé aux protections locales est
+// consignée, et MFT continue plutôt que de perdre toutes les boucles.
+// (Un plantage natif de la librairie MIDI, lui, ne peut pas être rattrapé.)
+process.on("uncaughtException", (error) => reportError("erreur non rattrapée", error));
+process.on("unhandledRejection", (error) => reportError("promesse rejetée", error));
 
 try {
   const conf = loadConfig();

@@ -8,6 +8,7 @@ import * as Midi from "./common/MidiTools.js";
 import { clock as defaultClock } from "./common/Clock.js";
 import { createLogger } from "./common/logger.js";
 import { wrap } from "./common/tools.js";
+import { guard, reportError } from "./common/guard.js";
 import Button from "./Bases/Button.js";
 import Display from "./Bases/Display.js";
 import { KNOB_CHANNEL } from "./Bases/Knob.js";
@@ -77,7 +78,11 @@ export default class MidiFighterTwister {
       })
     );
 
-    this.input.on("cc", (channel, number, value) => this.handleCC(channel, number, value));
+    // Une erreur dans le traitement d'un message ne fait échouer que ce message.
+    this.input.on(
+      "cc",
+      guard("message MIDI", (channel, number, value) => this.handleCC(channel, number, value))
+    );
 
     this.osc =
       osc ??
@@ -87,8 +92,11 @@ export default class MidiFighterTwister {
         outPort: conf.OSC_OUT_PORT,
         outHost: conf.OSC_OUT_HOST,
       });
-    this.osc.on("message", (message) =>
-      routePixelMessage(message, (id) => (id === "current" ? this.currentPannel : this.pannels[id]))
+    this.osc.on(
+      "message",
+      guard("message OSC", (message) =>
+        routePixelMessage(message, (id) => (id === "current" ? this.currentPannel : this.pannels[id]))
+      )
     );
 
     this.currentPannelId = 0;
@@ -144,7 +152,15 @@ export default class MidiFighterTwister {
   watchdog(interval) {
     return new Promise((resolve, reject) => {
       this._watchdog = this.clock.loop(() => {
-        if (this.midi.isConnected(this.conf.MIDI_DEVICE_NAME)) return interval;
+        let connected;
+        try {
+          connected = this.midi.isConnected(this.conf.MIDI_DEVICE_NAME);
+        } catch (error) {
+          // erreur passagère de la liste des ports : on réessaie au prochain tour
+          reportError("watchdog", error);
+          return interval;
+        }
+        if (connected) return interval;
         reject(new DeviceDisconnectedError(this.conf.MIDI_DEVICE_NAME));
         return null;
       });

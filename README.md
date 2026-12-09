@@ -103,6 +103,8 @@ this.out(knob.id, value);   // CC knob.id + 1 sur le canal du panneau
 
 Toute la gestion du temps passe par `common/Clock.js`. Les pas sont planifiés sur une horloge absolue et peuvent être annulés immédiatement.
 
+Les erreurs restent locales (`common/guard.js`). Une erreur dans le traitement d'un message MIDI ou OSC ne fait échouer que ce message ; une boucle en erreur s'arrête seule, et les autres continuent. Chaque erreur est consignée dans `~/Library/Logs/MFT/MFT.stderr`, avec la pile d'appels complète à la première occurrence. Un dernier filet attrape ce qui passerait quand même. Seul un plantage natif de la librairie MIDI ne peut pas être rattrapé.
+
 ## Tests
 
 ```sh
