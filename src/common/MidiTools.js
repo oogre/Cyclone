@@ -5,7 +5,7 @@
   @Last Modified time: 2024-03-24 18:12:35
 \*----------------------------------------*/
 
-import midi from 'midi';
+import midi from '@julusian/midi';
 
 
 export const getID = (midiName) => {

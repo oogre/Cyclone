@@ -7,7 +7,7 @@
 import fs from 'fs-extra';
 import os from "os";
 
-const dataDirectory = `${os.homedir()}/Documents/MFT`;
+const dataDirectory = `/Users/matierehumaine/Documents/MFT`;
 
 let rawConf = fs.readFileSync(`${dataDirectory}/conf.json`, "utf8");
 const conf = JSON.parse(rawConf);

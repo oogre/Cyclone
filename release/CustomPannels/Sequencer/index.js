@@ -13,7 +13,7 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   MFT - index.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 00:45:52
-  @Last Modified time: 2024-04-02 19:49:34
+  @Last Modified time: 2024-09-03 16:54:13
 \*----------------------------------------*/
 
 class SequencerPannel extends _Pannel.default {
@@ -27,6 +27,9 @@ class SequencerPannel extends _Pannel.default {
       sequencer.color = COLOR;
       return sequencer;
     });
+  }
+  reset() {
+    this.sequencers.map(sequencer => sequencer.reset());
   }
 }
 exports.default = SequencerPannel;

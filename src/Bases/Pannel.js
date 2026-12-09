@@ -2,7 +2,7 @@
   cyclone - Pannel.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-22 10:11:07
-  @Last Modified time: 2024-04-02 19:57:01
+  @Last Modified time: 2024-09-03 16:59:26
 \*----------------------------------------*/
 import Knob from "./Knob.js";
 import OSC from "./OscHelper.js";
@@ -31,6 +31,10 @@ export default class Pannel{
 						}
 					});
 		});
+	}
+
+	reset(){
+		// console.log(`${this._id} RESET`);
 	}
 
 	onCC(channel, number, value, deltaTime){

@@ -14,22 +14,26 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   MFT - SequencerKnob.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 19:49:56
-  @Last Modified time: 2024-04-02 19:50:04
+  @Last Modified time: 2024-09-06 15:44:11
 \*----------------------------------------*/
 
 class SequencerKnob {
   constructor(knob, midiOut) {
+    this.midiOut = midiOut;
     this.recorder = new _Recorder.default(knob, midiOut);
     this.player = new _Player.default(knob, midiOut);
     this.pause = new _Pause.default(knob, midiOut);
     this.stop = new _Stop.default(knob, midiOut);
     this.value = 0;
     this.current = this.stop;
+    this.debump = undefined;
     knob.onPressed(() => {
       this.current = this.recorder;
     }).onReleased(releasedType => {
       if (releasedType == _Button.default.RELEASED_TYPE.DOUBLE) {
         knob.value = this.value = 0;
+        this.midiOut(knob.id, knob.value);
+        this.player._band.length = 0;
         return this.current = this.stop;
       } else if (this.recorder.isValid()) {
         this.player.band = this.recorder.band;
@@ -48,6 +52,9 @@ class SequencerKnob {
       }
       midiOut(knob.id, knob.value);
     });
+  }
+  reset() {
+    this.current = this.stop;
   }
   set order(value) {
     this.player.order = value;

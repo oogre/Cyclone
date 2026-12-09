@@ -4,7 +4,7 @@ Object.defineProperty(exports, "__esModule", {
   value: true
 });
 exports.sendCC = exports.send = exports.getID = exports.connectOutput = exports.connectInput = exports.MIDI_MESSAGE = void 0;
-var _midi = _interopRequireDefault(require("midi"));
+var _midi = _interopRequireDefault(require("@julusian/midi"));
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 /*----------------------------------------*\
   cyclone - MidiTools.js

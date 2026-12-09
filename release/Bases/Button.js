@@ -11,7 +11,7 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   cyclone - Button.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-22 13:31:52
-  @Last Modified time: 2024-03-26 11:19:38
+  @Last Modified time: 2024-09-05 19:51:25
 \*----------------------------------------*/
 
 const AntiBounce = debouce => {
@@ -33,7 +33,7 @@ class Button {
     DOUBLE: 2
   });
   constructor() {
-    this.debounce = AntiBounce(50);
+    this.debounce = AntiBounce(33);
     this.pressHandler = () => {};
     this.releasedHandler = () => {};
     this.longClickHandler = () => {};

@@ -9,7 +9,7 @@ var _tools = require("../../../common/tools.js");
   MFT - Recorder.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 20:03:26
-  @Last Modified time: 2024-03-26 16:17:57
+  @Last Modified time: 2024-09-05 19:41:19
 \*----------------------------------------*/
 
 class Recorder {
@@ -17,6 +17,7 @@ class Recorder {
     this.knob = knob;
     this.color = [255, 0, 0];
     this._band = [];
+    this.name = "recorder";
   }
   disactive() {}
   async active() {

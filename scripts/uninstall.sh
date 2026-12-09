@@ -10,8 +10,8 @@ if [ $EUID != 0 ]; then
 fi
 
 
-# launchctl unload /Library/LaunchDaemons/com.cyclone.plist
+launchctl unload /Library/LaunchDaemons/com.MFT.plist
 sudo rm /usr/local/bin/MFT;
-# sudo rm /usr/local/bin/xpc_set_event_stream_handler
-# sudo rm /Library/LaunchDaemons/com.cyclone.plist
+sudo rm /usr/local/bin/xpc_set_event_stream_handler
+sudo rm /Library/LaunchDaemons/com.MFT.plist
 killall "MFT";

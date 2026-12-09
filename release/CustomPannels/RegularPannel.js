@@ -12,7 +12,7 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   MFT - RegularPannel.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-23 21:18:05
-  @Last Modified time: 2024-04-02 20:02:14
+  @Last Modified time: 2024-09-03 16:41:54
 \*----------------------------------------*/
 
 class RegularPannel extends _Pannel.default {

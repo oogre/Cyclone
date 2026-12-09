@@ -5,22 +5,23 @@
 		<key>UserName</key>
 			<string>root</string>
 		<key>StandardErrorPath</key>
-			<string>/tmp/cyclone.stderr</string>
+			<string>/tmp/MFT.stderr</string>
 		<key>StandardOutPath</key>
-			<string>/tmp/cyclone.stdout</string>
+			<string>/tmp/MFT.stdout</string>
 		<key>Label</key>
-			<string>com.cyclone.program</string>
+			<string>com.MFT.program</string>
 		<key>ProgramArguments</key>
 			<array>
 				<string>/usr/local/bin/xpc_set_event_stream_handler</string>
-				<string>/usr/local/bin/cyclone</string>
+				<!--<string>/usr/local/bin/MFT</string>-->
+				<string>/Users/matierehumaine/Works/5202/MatièreHumaine/MFT/scripts/start.sh</string>
 			</array>
 		<key>EnvironmentVariables</key>
             <dict>
                 <key>PATH</key>
                 <string>/usr/local/sbin:/usr/local/bin:/opt/local/bin:/opt/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
                 <key>PYTHON</key>
-                <string>/usr/bin/python2.7</string>
+                <string>/usr/bin/python3</string>
             </dict>
 		<key>LaunchEvents</key>
 			<dict>

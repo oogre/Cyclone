@@ -9,11 +9,12 @@ var _tools = require("../../../common/tools.js");
   MFT - Orderer.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 19:45:42
-  @Last Modified time: 2024-04-02 19:31:15
+  @Last Modified time: 2024-09-05 19:41:52
 \*----------------------------------------*/
 
 class Orderer {
   constructor(knob, midiOut) {
+    this.name = "Orderer";
     this.knob = knob;
     this.color = [0, 255, 0];
     this._active = false;

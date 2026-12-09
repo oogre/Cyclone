@@ -39,7 +39,10 @@ class MidiFighterTwister {
     });
     this.buttons = {
       "3-12": new _Button.default().onPressed(() => this.nextPannel()),
-      "3-9": new _Button.default().onPressed(() => this.prevPannel())
+      "3-9": new _Button.default().onPressed(() => this.prevPannel()),
+      "3-10": new _Button.default().onPressed(() => {
+        this._pannels.map(pannel => pannel.reset());
+      })
     };
     this._pannels = pannelsConf.map(({
       PannelType,
@@ -52,7 +55,7 @@ class MidiFighterTwister {
         (0, _MidiTools.sendCC)(this.displayInterface, channel, id, value);
       }, /* MIDI OUT */
       (id, value) => {
-        (0, _MidiTools.sendCC)(pannel.midiOut, midiChannel, id, value);
+        (0, _MidiTools.sendCC)(pannel.midiOut, midiChannel, id + 1, value);
       });
       pannel.midiOut = (0, _MidiTools.connectOutput)(midiDeviceName);
       return pannel;

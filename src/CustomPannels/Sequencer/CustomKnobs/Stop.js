@@ -2,7 +2,7 @@
   MFT - Speeder.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 19:46:30
-  @Last Modified time: 2024-04-02 19:50:37
+  @Last Modified time: 2024-09-05 19:41:05
 \*----------------------------------------*/
 
 import {constrain} from "../../../common/tools.js";
@@ -12,6 +12,7 @@ export default class Stop{
 		this.knob = knob;
 		this._color = [0, 0, 255];
 		this.changeHandler = ()=>{};
+		this.name = "stop";
 	}
 
 	disactive(){

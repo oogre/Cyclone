@@ -2,7 +2,7 @@
   MFT - RegularPannel.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-23 21:18:05
-  @Last Modified time: 2024-04-02 20:02:14
+  @Last Modified time: 2024-09-03 16:41:54
 \*----------------------------------------*/
 
 import Pannel from '../Bases/Pannel.js';

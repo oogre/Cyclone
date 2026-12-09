@@ -27,6 +27,7 @@ const {
 } = conf;
 
 export default class MidiFighterTwister{
+
 	constructor(){
 		this.displayInterface = MidiOutConnect(midiName);
 		this.midiInterface = MidiInConnect(midiName);
@@ -39,21 +40,25 @@ export default class MidiFighterTwister{
 		this.buttons = {
 			"3-12" : new Button().onPressed( () => this.nextPannel()),
 			"3-9" : new Button().onPressed( () => this.prevPannel()),
+			"3-10" : new Button().onPressed( () => {
+				this._pannels.map(pannel=> pannel.reset())
+			}),
 		};
 
 		this._pannels = pannelsConf.map(({PannelType, midiDeviceName, midiChannel = 0 , color = null}, id)=>{
-				const pannel = new PannelType(id, 
-					/* MFT DISPLAY */ 
-					(channel, id, value) => {
-						MidiSendCC(this.displayInterface, channel, id, value);
-					}, 
-					/* MIDI OUT */ 
-					(id, value) => {
-						MidiSendCC(pannel.midiOut, midiChannel, id, value);
-				});
-				pannel.midiOut = MidiOutConnect(midiDeviceName);
-				return pannel;
+			const pannel = new PannelType(id, 
+				/* MFT DISPLAY */ 
+				(channel, id, value) => {
+					MidiSendCC(this.displayInterface, channel, id, value);
+				}, 
+				/* MIDI OUT */ 
+				(id, value) => {
+					MidiSendCC(pannel.midiOut, midiChannel, id+1, value);
 			});
+			pannel.midiOut = MidiOutConnect(midiDeviceName);
+			return pannel;
+		});
+
 		this.currentPannel = 0;
 	}
 

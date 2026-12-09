@@ -2,7 +2,7 @@
   MFT - index.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-25 00:45:52
-  @Last Modified time: 2024-04-02 19:49:34
+  @Last Modified time: 2024-09-03 16:54:13
 \*----------------------------------------*/
 
 
@@ -33,5 +33,10 @@ export default class SequencerPannel extends Pannel{
 				sequencer.color = COLOR
 				return sequencer;
 			});
+	}
+
+
+	reset(){
+		this.sequencers.map( sequencer => sequencer.reset() )
 	}
 }

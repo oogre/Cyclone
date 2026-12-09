@@ -14,7 +14,7 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   @Last Modified time: 2024-03-20 22:41:18
 \*----------------------------------------*/
 
-const dataDirectory = `${_os.default.homedir()}/Documents/MFT`;
+const dataDirectory = `/Users/matierehumaine/Documents/MFT`;
 let rawConf = _fsExtra.default.readFileSync(`${dataDirectory}/conf.json`, "utf8");
 const conf = JSON.parse(rawConf);
 conf.directory = dataDirectory;

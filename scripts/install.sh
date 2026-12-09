@@ -20,7 +20,8 @@ fi
 ln -s $(pwd)/release/index.js $(pwd)/release/MFT;
 sudo chmod 755 $(pwd)/release/MFT;
 ln -s $(pwd)/release/MFT /usr/local/bin/MFT;
-# ln -s $(pwd)/scripts/mac-device-connect-daemon/xpc_set_event_stream_handler /usr/local/bin/xpc_set_event_stream_handler;
-# sudo ln -s $(pwd)/scripts/mac-device-connect-daemon/com.cyclone.plist /Library/LaunchDaemons/com.cyclone.plist;
-# sudo chown root:wheel /Library/LaunchDaemons/com.cyclone.plist;
-# launchctl load /Library/LaunchDaemons/com.cyclone.plist;
+
+ln -s $(pwd)/scripts/mac-device-connect-daemon/xpc_set_event_stream_handler /usr/local/bin/xpc_set_event_stream_handler;
+sudo ln -s $(pwd)/scripts/mac-device-connect-daemon/com.MFT.plist /Library/LaunchDaemons/com.MFT.plist;
+sudo chown root:wheel /Library/LaunchDaemons/com.MFT.plist;
+launchctl load /Library/LaunchDaemons/com.MFT.plist;

@@ -29,9 +29,14 @@
 		"COLOR": [64, 0, 127]
 	},{
 		"type" : "SequencerPannel",
-		"midiDeviceName": "seq2",
+		"midiDeviceName": "V-4EX",
 		"midiChannel": 0,
 		"COLOR": [127, 64, 0]
+	},{
+		"type" : "SequencerPannel",
+		"midiDeviceName": "V-4EX",
+		"midiChannel": 1,
+		"COLOR": [0, 127, 64]
 	},{
 		"type" : "RegularPannel",
 		"midiDeviceName": "regular",

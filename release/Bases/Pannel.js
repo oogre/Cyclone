@@ -13,7 +13,7 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
   cyclone - Pannel.js
   @author Evrard Vincent (vincent@ogre.be)
   @Date:   2024-03-22 10:11:07
-  @Last Modified time: 2024-04-02 19:57:01
+  @Last Modified time: 2024-09-03 16:59:26
 \*----------------------------------------*/
 
 const {
@@ -34,6 +34,9 @@ class Pannel {
         }
       });
     });
+  }
+  reset() {
+    // console.log(`${this._id} RESET`);
   }
   onCC(channel, number, value, deltaTime) {
     const knob = this.knobs[number];
