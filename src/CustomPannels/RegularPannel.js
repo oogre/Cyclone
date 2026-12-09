@@ -1,33 +1,27 @@
 /*----------------------------------------*\
   MFT - RegularPannel.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-23 21:18:05
-  @Last Modified time: 2024-09-03 16:41:54
+  16 encodeurs simples. Rotation : valeur 0..127 (passe de 127 à 0
+  et inversement, comme avant). Double-clic : remise à 0.
 \*----------------------------------------*/
 
-import Pannel from '../Bases/Pannel.js';
+import Pannel from "../Bases/Pannel.js";
+import { wrap } from "../common/tools.js";
 
-import conf from "../common/config.js";
-
-import Button from "../Bases/Button.js";
-
-
-export default class RegularPannel extends Pannel{
-	constructor(id, midiDisplay, midiOut){
-		super(id, midiDisplay);
-		const COLOR = conf.PANNELS[id].COLOR
-		this.knobs.map( knob => {
-			knob.color = COLOR;
-			knob.onTurn( inc => {
-				knob.value = (knob.value + inc + 128) % 128;
-				midiOut(knob.id, knob.value)
-			})
-			.onReleased( (releasedType) => {
-				if(releasedType == Button.RELEASED_TYPE.DOUBLE){
-					knob.value = 0;
-					midiOut(knob.id, knob.value)
-				}
-			});
-		});
-	}
+export default class RegularPannel extends Pannel {
+  constructor(options) {
+    super(options);
+    for (const knob of this.knobs) {
+      knob.color = this.conf.COLOR;
+      knob.bind({
+        turn: (inc) => {
+          knob.value = wrap(knob.value + inc, 128);
+          this.out(knob.id, knob.value);
+        },
+        doubleClick: () => {
+          knob.value = 0;
+          this.out(knob.id, knob.value);
+        },
+      });
+    }
+  }
 }

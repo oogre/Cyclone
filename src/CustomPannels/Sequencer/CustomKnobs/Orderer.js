@@ -1,110 +1,112 @@
 /*----------------------------------------*\
   MFT - Orderer.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-25 19:45:42
-  @Last Modified time: 2024-09-05 19:41:52
+  Choix de l'ordre de lecture (4 zones sur la course de l'encodeur) :
+    0-31 NORMAL, 32-63 REVERSE, 64-95 PING_PONG, 96-127 RANDOM
+  Quand on change de zone, l'anneau joue une petite animation qui
+  illustre l'ordre. Une nouvelle animation annule la précédente.
 \*----------------------------------------*/
 
-import {wait} from "../../../common/tools.js";
+import { wrap } from "../../../common/tools.js";
 
-export default class Orderer{
-	constructor(knob, midiOut){
-		this.name = "Orderer";
-		this.knob = knob;
-		this.color = [0, 255, 0];
-		this._active = false;
-		this.changeHandler = ()=>{};
-		this.onTurn = async (inc) => {
-			this.value = (this.value + inc + 128) % 128;
-			await this.setCurrent();
-			this.knob.value = this.value;
-			midiOut(this.knob.id, this.knob.value);
-		};
-		this._orders = [{
-			type : "NORMAL",
-			limits : [0, 32],
-			anim : async () => {
-				for(let v = 0 ; v < 128 ; v++){
-					this.knob.value =  v;
-					await wait(2);
-				}	
-			},
-			develop : values => [...values]
-		}, {
-			type : "REVERSE",
-			limits : [32, 64],
-			anim : async () => {
-				for(let v = 127 ; v >= 0 ; v--){
-					this.knob.value =  v;
-					await wait(2);
-				}	
-			},
-			develop : values => [...values].reverse()
-		}, {
-			type : "PING_PONG",
-			limits : [64, 96],
-			anim : async () => {
-				for(let v = 0 ; v < 128 ; v++){
-					this.knob.value =  v;
-					await wait(2);
-				}	
-				for(let v = 127 ; v >= 0 ; v--){
-					this.knob.value =  v;
-					await wait(2);
-				}	
-			},
-			develop : values => [...values, ...[...values].reverse()]
-		}, {
-			type : "RANDOM",
-			limits : [96, 128],
-			anim : async () => {
-				const values = new Array(128)
-					.fill(0)
-					.map((_, id)=>id)
-					.sort(()=>Math.random() - 0.5);
-				for (const v of values) {
-   				this.knob.value =  v;
-					await wait(2);
-			  }
-			},
-			develop : values => [...values].sort(()=>Math.random() - 0.5)
-		}];
-		this.reset();
-	}
-	async reset(){
-		this.value = 0;
-		await this.setCurrent();
-		this.changeHandler && this.changeHandler(this.current);
-	}
-	async setCurrent (forceAnim = false){
-		const current = this._orders.find(({limits}) => this.value >= limits[0] && this.value < limits[1] );
-		if(forceAnim || !this._currentOrder || this._currentOrder.type != current.type){
-			this._currentOrder = current;
-			if(this._active || forceAnim){
-				await this._currentOrder.anim();
-			}
-		}
-	}
+const FRAME = 2; // ms entre deux images d'animation
 
-	get current(){
-		return this._currentOrder;
-	}
+const up = () => Array.from({ length: 128 }, (_, i) => i);
+const down = () => up().reverse();
+const shuffle = (values) => {
+  const out = [...values];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
 
-	disactive(){
-		this.changeHandler(this.current);
-		this._active = false;
-	}
+export const ORDERS = Object.freeze([
+  { type: "NORMAL", limits: [0, 32], frames: up, develop: (steps) => [...steps] },
+  { type: "REVERSE", limits: [32, 64], frames: down, develop: (steps) => [...steps].reverse() },
+  {
+    type: "PING_PONG",
+    limits: [64, 96],
+    frames: () => [...up(), ...down()],
+    develop: (steps) => [...steps, ...[...steps].reverse()],
+  },
+  { type: "RANDOM", limits: [96, 128], frames: () => shuffle(up()), develop: shuffle },
+]);
 
-	async active(){
-		this._active = true;
-		this.knob.color = this.color;
-		await this.setCurrent(true);
-		this.knob.value = this.value;
-		this.knob.onTurn(this.onTurn);
-		return this;
-	}
-	onChange(handler){
-		this.changeHandler = handler;
-		return this;
-	}
+export const orderFor = (value) =>
+  ORDERS.find(({ limits: [min, max] }) => value >= min && value < max) ?? ORDERS[0];
+
+export default class Orderer {
+  constructor({ knob, out, clock, onChange = () => {} }) {
+    this.knob = knob;
+    this.out = out;
+    this.clock = clock;
+    this.onChange = onChange;
+    this.color = [0, 255, 0];
+    this.value = 0;
+    this.current = orderFor(0);
+    this._committed = this.current;
+    this._anim = null;
+    this._unbind = null;
+  }
+
+  /** Transmet l'ordre choisi s'il a changé depuis la dernière fois. */
+  commit() {
+    if (this._committed === this.current) return;
+    this._committed = this.current;
+    this.onChange(this.current);
+  }
+
+  reset() {
+    this._stopAnim();
+    this.value = 0;
+    this.current = orderFor(0);
+    this._committed = this.current;
+    this.onChange(this.current);
+  }
+
+  _stopAnim() {
+    this._anim?.stop();
+    this._anim = null;
+  }
+
+  _playAnim() {
+    this._stopAnim();
+    const frames = this.current.frames();
+    let i = 0;
+    this._anim = this.clock.loop(() => {
+      if (i < frames.length) {
+        this.knob.value = frames[i++];
+        return FRAME;
+      }
+      this.knob.value = this.value; // l'animation se termine sur la position réelle
+      this._anim = null;
+      return null;
+    });
+  }
+
+  activate() {
+    this.knob.color = this.color;
+    this._playAnim();
+    this._unbind = this.knob.bind({
+      turn: (inc) => {
+        this.value = wrap(this.value + inc, 128);
+        const order = orderFor(this.value);
+        if (order !== this.current) {
+          this.current = order;
+          this._playAnim();
+        } else if (!this._anim) {
+          this.knob.value = this.value;
+        }
+        this.out(this.knob.id, this.value);
+      },
+    });
+  }
+
+  deactivate() {
+    this._stopAnim();
+    this._unbind?.();
+    this._unbind = null;
+    this.commit();
+  }
 }

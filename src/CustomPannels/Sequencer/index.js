@@ -1,42 +1,44 @@
 /*----------------------------------------*\
-  MFT - index.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-25 00:45:52
-  @Last Modified time: 2024-09-03 16:54:13
+  MFT - SequencerPannel
+  Chaque rangée de 4 encodeurs : [Séquenceur, Contrôle, Contrôle, Séquenceur].
+  Le contrôle de gauche pilote le séquenceur de gauche, celui de droite
+  le séquenceur de droite.
 \*----------------------------------------*/
 
+import Pannel from "../../Bases/Pannel.js";
+import ControlerKnob from "./ControlerKnob.js";
+import SequencerKnob from "./SequencerKnob.js";
 
-import Pannel from '../../Bases/Pannel.js';
-import ControlerKnob from './ControlerKnob.js';
-import SequencerKnob from './SequencerKnob.js';
-import conf from "../../common/config.js";
+export default class SequencerPannel extends Pannel {
+  constructor(options) {
+    super(options);
+    const out = (id, value) => this.out(id, value);
 
-export default class SequencerPannel extends Pannel{
-	constructor(id, midiDisplay, midiOut){
-		super(id, midiDisplay);
-		const COLOR = conf.PANNELS[id].COLOR
+    this.controlers = this.knobs
+      .filter((_, id) => id % 4 === 1 || id % 4 === 2)
+      .map((knob) => new ControlerKnob({ knob, out, clock: this.clock }));
 
-		this.controlers = this.knobs
-			.filter((knob, id)=>id % 4 == 1 || id % 4 == 2)
-			.map( knob => new ControlerKnob(knob, midiOut))
-			.map( (controler, id) => controler
-					.onSpeeder( value => this.sequencers[id].speed = value)
-					.onOrderer( value => this.sequencers[id].order = value)
-			);
+    this.sequencers = this.knobs
+      .filter((_, id) => id % 4 === 0 || id % 4 === 3)
+      .map((knob) => new SequencerKnob({ knob, out, clock: this.clock, color: this.conf.COLOR }));
 
-		this.sequencers = this.knobs
-			.filter((knob, id)=>id % 4 == 0 || id % 4 == 3)
-			.map( knob => new SequencerKnob(knob, midiOut))
-			.map( (sequencer, id) => {
-				sequencer.onStop(()=> this.controlers[id].reset() );
-				sequencer.order = this.controlers[id].orderer.current;
-				sequencer.color = COLOR
-				return sequencer;
-			});
-	}
+    this.sequencers.forEach((sequencer, i) => {
+      const controler = this.controlers[i];
+      controler.on("speed", (value) => (sequencer.speed = value));
+      controler.on("order", (order) => (sequencer.order = order));
+      sequencer.on("stop", () => controler.reset());
+      sequencer.order = controler.order;
+      sequencer.speed = controler.speed;
+    });
+  }
 
+  reset() {
+    this.sequencers.forEach((sequencer) => sequencer.reset());
+  }
 
-	reset(){
-		this.sequencers.map( sequencer => sequencer.reset() )
-	}
+  dispose() {
+    this.sequencers.forEach((sequencer) => sequencer.dispose());
+    this.controlers.forEach((controler) => controler.dispose());
+    super.dispose();
+  }
 }

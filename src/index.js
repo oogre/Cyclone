@@ -1,31 +1,47 @@
 #!/usr/local/bin/node
 /*----------------------------------------*\
-  midiFighter - index.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2023-02-15 14:05:42
-  @Last Modified time: 2024-03-24 18:05:38
+  MFT - index.js
+  Point d'entrée. Lancé par launchd (scripts/start.sh) au branchement
+  du Twister ; se termine quand le Twister est débranché.
 \*----------------------------------------*/
 
-import {wait} from "./common/tools.js";
-import conf from "./common/config.js";
-import MidiFighterTwister from './MidiFighterTwister.js';
+import { loadConfig } from "./common/config.js";
+import { setLevel, createLogger } from "./common/logger.js";
+import { wait } from "./common/tools.js";
+import MidiFighterTwister, { DeviceDisconnectedError } from "./MidiFighterTwister.js";
 
-const {
-  PROCESS_NAME:processName,
-  START_DELAY:startDelay,
-  WATCHDOG_INTERVAL:watchdogInterval,
-} = conf;
+const log = createLogger("main");
+let mft = null;
 
-process.title = processName;
+const shutdown = (code) => {
+  try {
+    mft?.dispose();
+  } catch (error) {
+    log.error("arrêt :", error);
+  }
+  process.exit(code);
+};
 
+process.on("SIGINT", () => shutdown(0));
+process.on("SIGTERM", () => shutdown(0));
 
-(async ()=>{
-  await wait(startDelay);
-  return new MidiFighterTwister();
-})()
-.then(async mft => mft.watchdog(watchdogInterval))
-.catch(error => {
-  console.log(error)
-  process.exit(0);
-});
+try {
+  const conf = loadConfig();
+  process.title = conf.PROCESS_NAME;
+  if (!process.env.MFT_LOG_LEVEL) setLevel(conf.LOG_LEVEL);
+  log.info(`configuration : ${conf.directory}`);
 
+  await wait(conf.START_DELAY);
+  mft = new MidiFighterTwister(conf);
+  await mft.watchdog(conf.WATCHDOG_INTERVAL);
+  shutdown(0);
+} catch (error) {
+  // Débranchement du Twister : fin normale, launchd relancera au prochain branchement.
+  if (error instanceof DeviceDisconnectedError) {
+    log.info(error.message);
+    shutdown(0);
+  }
+  log.error(error.message);
+  if (error.name !== "ConfigError") log.error(error.stack);
+  shutdown(1);
+}

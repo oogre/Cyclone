@@ -1,27 +1,43 @@
-# @Author: Evrard Vincent
-# @Date:   2023-02-18 23:34:50
-# @Last Modified by:   vincent evrard
-# @Last Modified time: 2024-04-02 19:34:57
+#!/bin/bash
+# MFT - installation (macOS)
+#   - copie la configuration dans ~/Documents/MFT (sans écraser une config existante)
+#   - installe la commande /usr/local/bin/MFT
+#   - installe le démon launchd qui lance MFT au branchement du Twister
+# Usage : npm run setup   (ou ./scripts/install.sh)
 
-if [ $EUID != 0 ]; then
-	echo "create MFT directory"
-	mkdir -p ~/Documents/MFT;
+set -e
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-	echo "copy configuration files"
-	cp $(pwd)/config/conf.json ~/Documents/MFT/conf.json;
-	cp $(pwd)/config/base.mfs ~/Documents/MFT/base.mfs;
+if [ "$EUID" -ne 0 ]; then
+	CONF_DIR="$HOME/Documents/MFT"
+	echo "→ dossier de configuration : $CONF_DIR"
+	mkdir -p "$CONF_DIR"
+	for f in conf.json base.mfs; do
+		if [ -e "$CONF_DIR/$f" ]; then
+			echo "  $f existe déjà : conservé (modèle dans $REPO/config/$f)"
+		else
+			cp "$REPO/config/$f" "$CONF_DIR/$f"
+			echo "  $f copié"
+		fi
+	done
 
-	npm run build;
+	echo "→ dépendances"
+	(cd "$REPO" && npm install --omit=dev --ignore-scripts)
 
-	sudo "$0" "$@"
-	exit $?
+	exec sudo "$0" "$@"
 fi
 
-ln -s $(pwd)/release/index.js $(pwd)/release/MFT;
-sudo chmod 755 $(pwd)/release/MFT;
-ln -s $(pwd)/release/MFT /usr/local/bin/MFT;
+echo "→ commande /usr/local/bin/MFT"
+chmod 755 "$REPO/src/index.js"
+mkdir -p /usr/local/bin
+ln -sfn "$REPO/src/index.js" /usr/local/bin/MFT
+ln -sfn "$REPO/scripts/mac-device-connect-daemon/xpc_set_event_stream_handler" /usr/local/bin/xpc_set_event_stream_handler
 
-ln -s $(pwd)/scripts/mac-device-connect-daemon/xpc_set_event_stream_handler /usr/local/bin/xpc_set_event_stream_handler;
-sudo ln -s $(pwd)/scripts/mac-device-connect-daemon/com.MFT.plist /Library/LaunchDaemons/com.MFT.plist;
-sudo chown root:wheel /Library/LaunchDaemons/com.MFT.plist;
-launchctl load /Library/LaunchDaemons/com.MFT.plist;
+echo "→ démon launchd"
+PLIST=/Library/LaunchDaemons/com.MFT.plist
+launchctl unload "$PLIST" 2>/dev/null || true
+ln -sfn "$REPO/scripts/mac-device-connect-daemon/com.MFT.plist" "$PLIST"
+chown -h root:wheel "$PLIST"
+launchctl load "$PLIST"
+
+echo "✓ installé. Logs : /tmp/MFT.stdout et /tmp/MFT.stderr"

@@ -1,90 +1,97 @@
 /*----------------------------------------*\
   MFT - Player.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-25 20:02:30
-  @Last Modified time: 2024-09-05 20:30:19
+  Rejoue en boucle un enregistrement, dans l'ordre et à la vitesse choisis.
+  Basé sur Clock : pas de dérive, arrêt immédiat, et un changement de
+  vitesse s'applique aussi au pas en cours.
 \*----------------------------------------*/
-import {wait, sigmoid, lerp} from "../../../common/tools.js";
 
-export default class Player{
-	constructor(knob, midiOut){
-		this.name = "player";
-		this.knob = knob;
-		this.midiOut = midiOut;
-		this.color = [0, 255, 255];
-		this._masterBand = [];
-		this._band = [];
-		this._timeScale = 1;
-		this._oldTimeScale = 1;
-		this._hasToStop == null;
-		this._order;
-		this._resetWait = new Promise( resolve => this._goNext = resolve);
-	}
+import { ANIMATION } from "../../../Bases/Pixel.js";
+import { sigmoid, lerp } from "../../../common/tools.js";
 
-	async disactive(){
-		this.knob.strobTag = 0.0;
-		this.askToStop();
-		
-	}
-	async active(){
-		this.knob.strobTag = 0.5;
-		this.knob.color = this.color;
-		this.play();
-		return this;
-	}
-	async play(){
-		if(this._band.length < 1)return;
-		const current = this._band[0];
-		const next = this._band[1%this._band.length];
-		if(current && next){
-			this.knob.value = current.value;
-			this.midiOut(this.knob.id, this.knob.value);
-			this._band.push(this._band.shift());
-			await Promise.any([this._resetWait, wait(current.duration * this._timeScale)]);
-		}
-		if(this._hasToStop != null) {
-			this._hasToStop();
-			this._hasToStop = null;
-		}else{
-			this.play();	
-		}
-	}
-	async askToStop(){
-		await new Promise((resolve, reject)=>{
-			this._hasToStop = resolve;
-		});
-	}
-	set order (value){
-		this._order = value;
-		this.band = this._masterBand;
-	}
-	set speed (value){
-		const cursor = sigmoid((value/127) * 12 - 6) * 2 - 1
-		if(cursor > 0){
-			this._timeScale = lerp(1, 0.125, cursor * cursor * cursor);
-		}
-		else{
-			this._timeScale = lerp(1, 8, Math.abs(cursor * cursor * cursor));
-		}
+// 3/7 dans la plage "pulse" (9..16) donne la valeur 12, comme la version précédente.
+const PLAYING_PULSE = 3 / 7;
 
-		// if(this._oldTimeScale > this._timeScale){
-		// 	this._goNext();
-		// 	this._resetWait = new Promise( resolve => this._goNext = resolve);	
-		// }
-		// this._oldTimeScale = this._timeScale;
-	}
+/** Position du Speeder (0..127, 64 = normal) -> multiplicateur des durées (8 = 8x plus lent). */
+export const speedToTimeScale = (value) => {
+  const cursor = sigmoid((value / 127) * 12 - 6) * 2 - 1;
+  const curve = Math.abs(cursor ** 3);
+  return cursor > 0 ? lerp(1, 0.125, curve) : lerp(1, 8, curve);
+};
 
-	durationExtractor(value){
-		return value.map((current, id)=>{
-			if(id+1 == value.length) 
-				return {...current, duration : 0};
-			else
-				return {...current, duration : Math.abs(value[id+1].time - current.time)};
-		});
-	}
+export default class Player {
+  constructor({ knob, out, clock }) {
+    this.knob = knob;
+    this.out = out;
+    this.clock = clock;
+    this.color = [0, 255, 255];
+    this.steps = []; // [{ value, duration }] dans l'ordre d'enregistrement
+    this.sequence = []; // steps réordonnés selon this._order
+    this.index = 0;
+    this.timeScale = 1;
+    this._order = null;
+    this._loop = null;
+  }
 
-	set band(value){
-		this._masterBand = this.durationExtractor(value);
-		this._band = this._order.develop(this._masterBand)
-	}
+  get isEmpty() {
+    return this.steps.length === 0;
+  }
+
+  get playing() {
+    return !!this._loop?.running;
+  }
+
+  load({ events, endTime }) {
+    this.steps = events.map((event, i) => ({
+      value: event.value,
+      duration: Math.max(0, (i + 1 < events.length ? events[i + 1].time : endTime) - event.time),
+    }));
+    this.index = 0;
+    this._develop();
+  }
+
+  clear() {
+    this._loop?.stop();
+    this._loop = null;
+    this.steps = [];
+    this.sequence = [];
+    this.index = 0;
+  }
+
+  _develop() {
+    this.sequence = this._order ? this._order.develop(this.steps) : [...this.steps];
+    this.index = this.sequence.length ? this.index % this.sequence.length : 0;
+  }
+
+  set order(order) {
+    this._order = order;
+    if (!this.isEmpty) this._develop();
+  }
+
+  set speed(value) {
+    const timeScale = speedToTimeScale(value);
+    const ratio = timeScale / this.timeScale;
+    this.timeScale = timeScale;
+    this._loop?.rescale(ratio);
+  }
+
+  activate() {
+    this.knob.color = this.color;
+    this.knob.setRgbAnimation(ANIMATION.PULSE, PLAYING_PULSE);
+    if (this.isEmpty) return;
+    this._loop?.stop();
+    this._loop = this.clock.loop(() => {
+      if (!this.sequence.length) return null;
+      const step = this.sequence[this.index];
+      this.index = (this.index + 1) % this.sequence.length;
+      this.knob.value = step.value;
+      this.out(this.knob.id, step.value);
+      return step.duration * this.timeScale;
+    });
+  }
+
+  deactivate() {
+    this._loop?.stop();
+    this._loop = null;
+    this.knob.setRgbAnimation(ANIMATION.NONE);
+  }
 }

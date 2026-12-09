@@ -1,96 +1,162 @@
-import { 
-	connectInput as MidiInConnect, 
-	connectOutput as MidiOutConnect,
-	sendCC as MidiSendCC,
-	getID as getMidiId
-} from './common/MidiTools.js';
-import {wait} from "./common/tools.js";
-import conf from "./common/config.js";
+/*----------------------------------------*\
+  MFT - MidiFighterTwister.js
+  Le contrôleur : reçoit le MIDI du Twister, gère les panneaux,
+  les boutons latéraux, l'OSC et le watchdog.
+\*----------------------------------------*/
+
+import * as Midi from "./common/MidiTools.js";
+import { clock as defaultClock } from "./common/Clock.js";
+import { createLogger } from "./common/logger.js";
+import { wrap } from "./common/tools.js";
 import Button from "./Bases/Button.js";
-import * as Pannels from "./CustomPannels";
+import Display from "./Bases/Display.js";
+import { KNOB_CHANNEL } from "./Bases/Knob.js";
+import { createOsc, routePixelMessage } from "./Bases/OSCHelper.js";
+import * as Pannels from "./CustomPannels/index.js";
 
+const log = createLogger("MFT");
 
-conf.PANNELS = conf.PANNELS.filter(({type})=>{
-	const res = !!Pannels[type];
-	if(!res){
-		console.log(`Pannel Type "${type}" does not exists`);
-	}
-	return res;
-}).map(pannel => {
-	pannel.PannelType = Pannels[pannel.type];
-	return pannel;
-});
+const SIDE_BUTTON_CHANNEL = 3;
 
-const {
-	MIDI_DEVICE_NAME:midiName, 
-	PANNELS:pannelsConf
-} = conf;
+export class DeviceDisconnectedError extends Error {
+  constructor(name) {
+    super(`le périphérique "${name}" a été débranché`);
+    this.name = "DeviceDisconnectedError";
+  }
+}
 
-export default class MidiFighterTwister{
+export default class MidiFighterTwister {
+  /**
+   * @param conf   configuration normalisée (voir common/config.js)
+   * @param deps   { midi, clock, osc } remplaçables pour les tests
+   */
+  constructor(conf, { midi = Midi, clock = defaultClock, osc = null } = {}) {
+    this.conf = conf;
+    this.midi = midi;
+    this.clock = clock;
+    this._pressedIn = new Map(); // encodeur -> panneau qui a reçu l'appui
 
-	constructor(){
-		this.displayInterface = MidiOutConnect(midiName);
-		this.midiInterface = MidiInConnect(midiName);
-		this.midiInterface.onCC((channel, number, value, deltaTime)=>{
-			const button = this.buttons[`${channel}-${number}`];
-			button && button.update(value);
-			this.currentPannel.onCC(channel, number, value, deltaTime);
-		});
+    const name = conf.MIDI_DEVICE_NAME;
+    this.input = midi.openInput(name);
+    this.display = new Display(midi.openOutput(name));
 
-		this.buttons = {
-			"3-12" : new Button().onPressed( () => this.nextPannel()),
-			"3-9" : new Button().onPressed( () => this.prevPannel()),
-			"3-10" : new Button().onPressed( () => {
-				this._pannels.map(pannel=> pannel.reset())
-			}),
-		};
+    const button = {
+      debounce: conf.BUTTON.DEBOUNCE,
+      doubleClickDelay: conf.BUTTON.DOUBLE_CLICK_DELAY,
+      longPressDelay: conf.BUTTON.LONG_PRESS_DELAY,
+    };
 
-		this._pannels = pannelsConf.map(({PannelType, midiDeviceName, midiChannel = 0 , color = null}, id)=>{
-			const pannel = new PannelType(id, 
-				/* MFT DISPLAY */ 
-				(channel, id, value) => {
-					MidiSendCC(this.displayInterface, channel, id, value);
-				}, 
-				/* MIDI OUT */ 
-				(id, value) => {
-					MidiSendCC(pannel.midiOut, midiChannel, id+1, value);
-			});
-			pannel.midiOut = MidiOutConnect(midiDeviceName);
-			return pannel;
-		});
+    this.pannels = conf.PANNELS.filter(({ type }) => {
+      if (Pannels[type]) return true;
+      log.warn(`type de panneau "${type}" inconnu : ignoré (disponibles : ${Object.keys(Pannels).join(", ")})`);
+      return false;
+    }).map(
+      (pannelConf, id) =>
+        new Pannels[pannelConf.type]({
+          id,
+          conf: pannelConf,
+          display: this.display,
+          output: midi.openOutput(pannelConf.midiDeviceName),
+          clock,
+          knobCount: conf.KNOB_PER_BANK,
+          button,
+        })
+    );
+    if (this.pannels.length === 0) throw new Error("aucun panneau valide dans la configuration");
 
-		this.currentPannel = 0;
-	}
+    const actions = {
+      PREV_PANNEL: () => this.prevPannel(),
+      NEXT_PANNEL: () => this.nextPannel(),
+      RESET: () => this.pannels.forEach((pannel) => pannel.reset()),
+    };
+    this.sideButtons = new Map(
+      Object.entries(conf.SIDE_BUTTONS).map(([number, action]) => {
+        const btn = new Button({ clock, ...button });
+        btn.on("press", actions[action]);
+        return [Number(number), btn];
+      })
+    );
 
-	nextPannel(){
-		this.currentPannel = (this.currentPannelId + 1 + this._pannels.length) % this._pannels.length
-	}
-	prevPannel(){
-		this.currentPannel = (this.currentPannelId - 1 + this._pannels.length) % this._pannels.length
-	}
+    this.input.on("cc", (channel, number, value) => this.handleCC(channel, number, value));
 
-	set currentPannel(pannelId){
-		if(pannelId == this._currentPannelId)return;
-		if(this.currentPannel) this.currentPannel.enable = false;
-		this.currentPannelId = pannelId
-		this.currentPannel.enable = true;
-	}
+    this.osc =
+      osc ??
+      createOsc({
+        enabled: conf.OSC_ENABLED,
+        inPort: conf.OSC_IN_PORT,
+        outPort: conf.OSC_OUT_PORT,
+        outHost: conf.OSC_OUT_HOST,
+      });
+    this.osc.on("message", (message) =>
+      routePixelMessage(message, (id) => (id === "current" ? this.currentPannel : this.pannels[id]))
+    );
 
-	get currentPannel(){
-		return this._pannels[this.currentPannelId];
-	}
+    this.currentPannelId = 0;
+  }
 
-	get currentPannelId(){
-		return this._currentPannelId;
-	}
+  handleCC(channel, number, value) {
+    if (channel === SIDE_BUTTON_CHANNEL) {
+      this.sideButtons.get(number)?.update(value);
+      return;
+    }
+    let target = this.currentPannel;
+    if (channel === KNOB_CHANNEL.BUTTON) {
+      // Le relâchement va au panneau qui a reçu l'appui, même si on a
+      // changé de panneau entre-temps : aucun bouton ne reste "enfoncé".
+      if (value > 0) this._pressedIn.set(number, target);
+      else {
+        target = this._pressedIn.get(number) ?? target;
+        this._pressedIn.delete(number);
+      }
+    }
+    target.handleMidi(channel, number, value);
+  }
 
-	set currentPannelId(value){
-		return this._currentPannelId = value;
-	}
-	async watchdog(interval){
-		const [inID, outID] = getMidiId(midiName);
-		if(inID < 0 || outID < 0)throw new Error(`MIDI_DEVICE (${midiName}) HAS BEEN DISCONNECTED`);
-		await wait(interval);
-		return this.watchdog(interval);
-	}
+  get currentPannel() {
+    return this.pannels[this._currentPannelId];
+  }
+
+  get currentPannelId() {
+    return this._currentPannelId;
+  }
+
+  set currentPannelId(id) {
+    const next = wrap(id, this.pannels.length);
+    if (next === this._currentPannelId) return;
+    if (this.currentPannel) this.currentPannel.enable = false;
+    this._currentPannelId = next;
+    this.currentPannel.enable = true;
+    log.info(`panneau ${next} (${this.currentPannel.constructor.name})`);
+  }
+
+  nextPannel() {
+    this.currentPannelId = this._currentPannelId + 1;
+  }
+
+  prevPannel() {
+    this.currentPannelId = this._currentPannelId - 1;
+  }
+
+  /**
+   * Vérifie toutes les `interval` ms que le Twister est branché.
+   * La promesse est rejetée quand il est débranché.
+   */
+  watchdog(interval) {
+    return new Promise((resolve, reject) => {
+      this._watchdog = this.clock.loop(() => {
+        if (this.midi.isConnected(this.conf.MIDI_DEVICE_NAME)) return interval;
+        reject(new DeviceDisconnectedError(this.conf.MIDI_DEVICE_NAME));
+        return null;
+      });
+      this._stopWatchdog = resolve;
+    });
+  }
+
+  dispose() {
+    this._watchdog?.stop();
+    this._stopWatchdog?.();
+    this.pannels.forEach((pannel) => pannel.dispose());
+    this.osc.close();
+    this.midi.closeAll();
+  }
 }

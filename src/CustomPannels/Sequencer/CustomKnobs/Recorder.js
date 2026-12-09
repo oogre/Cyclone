@@ -1,38 +1,54 @@
 /*----------------------------------------*\
   MFT - Recorder.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-25 20:03:26
-  @Last Modified time: 2024-09-05 19:41:19
+  Enregistre les valeurs d'un encodeur avec leur instant.
+  La boucle dure de l'appui au relâchement (le temps après le dernier
+  mouvement est conservé).
 \*----------------------------------------*/
-import {getTime} from "../../../common/tools.js";
 
-export default class Recorder{
-	constructor(knob, midiOut){
-		this.knob = knob;
-		this.color = [255, 0, 0];
-		this._band = [];
-		this.name = "recorder";
-	}
+// En dessous, la "boucle" n'est pas un enregistrement mais un clic.
+const MIN_LOOP_DURATION = 20;
 
-	disactive(){	
-	}
-	async active(){
-		this.knob.color = this.color;
-		this._band.length = 0;
-		this.record("start", this.knob.value);
-		return this;
-	}
-	isValid(){
-		return this._band.length > 1;
-	}
-	get band(){
-		return this._band;
-	}
-	record(name, value){
-		this._band.push({
-			eventName : name, 
-			time : getTime(),
-			value : value
-		});
-	}
+export default class Recorder {
+  constructor({ knob, clock }) {
+    this.knob = knob;
+    this.clock = clock;
+    this.color = [255, 0, 0];
+    this.events = [];
+    this.endTime = null;
+  }
+
+  activate() {
+    this.knob.color = this.color;
+  }
+
+  /** Démarre un enregistrement à l'instant `time` (par défaut maintenant). */
+  begin(time = this.clock.now(), value = this.knob.value) {
+    this.events = [{ time, value }];
+    this.endTime = null;
+  }
+
+  deactivate() {
+    this.finish();
+  }
+
+  record(value, time = this.clock.now()) {
+    if (this.endTime === null) this.events.push({ time, value });
+  }
+
+  finish() {
+    if (this.endTime === null) this.endTime = this.clock.now();
+  }
+
+  isValid() {
+    return (
+      this.events.length > 1 &&
+      this.endTime !== null &&
+      this.endTime - this.events[0].time >= MIN_LOOP_DURATION
+    );
+  }
+
+  /** L'enregistrement : { events: [{ time, value }], endTime } */
+  get take() {
+    return { events: [...this.events], endTime: this.endTime };
+  }
 }

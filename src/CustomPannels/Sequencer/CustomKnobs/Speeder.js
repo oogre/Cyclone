@@ -1,44 +1,43 @@
 /*----------------------------------------*\
   MFT - Speeder.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-25 19:46:30
-  @Last Modified time: 2024-09-05 19:57:06
+  Réglage de vitesse : 0..127, 64 = vitesse normale.
 \*----------------------------------------*/
 
-import {constrain} from "../../../common/tools.js";
+import { constrain } from "../../../common/tools.js";
 
-export default class Speeder{
-	constructor(knob, midiOut){
-		this.reset();
-		this.knob = knob;
-		this.color = [255, 0, 255];
-		this.name = "speeder";
-		this.onTurn = (inc) => {
-			this.value = constrain(0, 128, this.value + inc);
-			this.knob.value = this.value;
-			midiOut(this.knob.id, this.knob.value);
-			this.changeHandler(this.knob.value);
-			console.log(this.value);
-		};
-		this.changeHandler = ()=>{};
-	}
+export const NORMAL_SPEED = 64;
 
-	reset(){
-		this.value = 64;
-		this.changeHandler && this.changeHandler(this.value);
-	}
+export default class Speeder {
+  constructor({ knob, out, onChange = () => {} }) {
+    this.knob = knob;
+    this.out = out;
+    this.onChange = onChange;
+    this.color = [255, 0, 255];
+    this.value = NORMAL_SPEED;
+    this._unbind = null;
+  }
 
-	disactive(){
-		
-	}
-	async active(){
-		this.knob.value = this.value;
-		this.knob.color = this.color;
-		this.knob.onTurn(this.onTurn);
-		return this;
-	}
-	onChange(handler){
-		this.changeHandler = handler;
-		return this;
-	}
+  reset() {
+    this.value = NORMAL_SPEED;
+    if (this._unbind) this.knob.value = this.value;
+    this.onChange(this.value);
+  }
+
+  activate() {
+    this.knob.color = this.color;
+    this.knob.value = this.value;
+    this._unbind = this.knob.bind({
+      turn: (inc) => {
+        this.value = constrain(0, 127, this.value + inc);
+        this.knob.value = this.value;
+        this.out(this.knob.id, this.value);
+        this.onChange(this.value);
+      },
+    });
+  }
+
+  deactivate() {
+    this._unbind?.();
+    this._unbind = null;
+  }
 }

@@ -1,26 +1,33 @@
 /*----------------------------------------*\
   MFT - Enum.js
-  @author Evrard Vincent (vincent@ogre.be)
-  @Date:   2024-03-26 11:02:07
-  @Last Modified time: 2024-03-26 11:16:21
+  Énumération figée : Enum.NOM -> valeur, isNOM(v), keyOf(v), includes(v).
 \*----------------------------------------*/
-import {capitalize} from "../common/tools.js"
-
 
 export default class Enum {
-	constructor(desc){
-		this.desc = desc;
+  constructor(desc) {
+    this.desc = Object.freeze({ ...desc });
+    for (const [key, value] of Object.entries(this.desc)) {
+      this[key] = value;
+      this[`is${key}`] = (v) => v === value;
+    }
+    Object.freeze(this);
+  }
 
-		Object.keys(this.desc)
-			.map(entry => {
-				this[`is${entry}`] = (value) => this.includes(value) && value == entry;
-				this[entry] = this.desc[entry];
-			});
-	}
-	includes(value){
-		return Object.values(this.desc).includes(value);
-	}
-	toString(){
-		return `{${Object.keys(this.desc).map(key => `${key} : ${this.desc[key]}`).join(", ")}}`;
-	}
+  includes(value) {
+    return Object.values(this.desc).includes(value);
+  }
+
+  keyOf(value) {
+    return Object.keys(this.desc).find((key) => this.desc[key] === value);
+  }
+
+  get keys() {
+    return Object.keys(this.desc);
+  }
+
+  toString() {
+    return `{${Object.entries(this.desc)
+      .map(([key, value]) => `${key} : ${value}`)
+      .join(", ")}}`;
+  }
 }

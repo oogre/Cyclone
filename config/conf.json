@@ -1,50 +1,42 @@
 {
-	"PROCESS_NAME" : "MFT",
+	"PROCESS_NAME": "MFT",
 	"MIDI_DEVICE_NAME": "Midi Fighter Twister",
-	"VIRTUAL_MIDI_DEVICE_NAME": "V-4EX",
-	"VIRTUAL_MIDI_CONTROL_CHANNEL": 0,
-	"START_DELAY" : 1000,
-	"WATCHDOG_INTERVAL" : 1000,
-	"OSC_IN_PORT" : 3000,
-	"OSC_OUT_PORT" : 3001,
-	"UI" : {
-		"STROB_DELAY" : 100,
-		"RECORD_COLOR" : 80,
-		"REVERSE_COLOR" : 0,
-		"KNOB_COLORS" : [1, 65],
-		"RESET_COLOR" : 66,
-		"TIMESCALE_COLOR" : 75,
-		"STORE_COLOR" : 100,
-		"CLEAR_REC_COLOR" : 15,
-		"PLAYMODE_COLOR" : 60,
-		"RECORDMODE_COLOR" : 80,
-		"TIMESCALEMODE_COLOR" : 100,
-		"DEFAULTMODE_NOTLOADED_COLOR" : 120,
-		"DEFAULTMODE_LOADED_COLOR" : 30
+	"START_DELAY": 1000,
+	"WATCHDOG_INTERVAL": 1000,
+	"LOG_LEVEL": "info",
+	"KNOB_PER_BANK": 16,
+	"OSC_ENABLED": true,
+	"OSC_IN_PORT": 3000,
+	"OSC_OUT_PORT": 3001,
+	"BUTTON": {
+		"DEBOUNCE": 15,
+		"DOUBLE_CLICK_DELAY": 250,
+		"LONG_PRESS_DELAY": 500
 	},
-	"PANNELS" : [{
-		"type" : "SequencerPannel",
+	"SIDE_BUTTONS": {
+		"9": "PREV_PANNEL",
+		"12": "NEXT_PANNEL",
+		"10": "RESET"
+	},
+	"PANNELS": [{
+		"type": "SequencerPannel",
 		"midiDeviceName": "seq1",
 		"midiChannel": 0,
 		"COLOR": [64, 0, 127]
 	},{
-		"type" : "SequencerPannel",
+		"type": "SequencerPannel",
 		"midiDeviceName": "V-4EX",
 		"midiChannel": 0,
 		"COLOR": [127, 64, 0]
 	},{
-		"type" : "SequencerPannel",
+		"type": "SequencerPannel",
 		"midiDeviceName": "V-4EX",
 		"midiChannel": 1,
 		"COLOR": [0, 127, 64]
 	},{
-		"type" : "RegularPannel",
+		"type": "RegularPannel",
 		"midiDeviceName": "regular",
 		"midiChannel": 0,
 		"COLOR": [127, 127, 0]
-	}],
-	"KNOB_PER_BANK" : 16,
-	"HOLD_TO_RECORD" : false,
-	"SIDE_BTN_DICT" : [8, 10, 9, 12, 13, 11],
-	"SIDE_BTN_ACTION" : ["RECORD", "PLAY_MODE", "PREV_BANK", "NEXT_BANK", "TIME_SCALE", "SAVE"]
+	}]
 }
