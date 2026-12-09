@@ -1,8 +1,8 @@
 #!/usr/local/bin/node
 /*----------------------------------------*\
   MFT - index.js
-  Point d'entrée. Lancé par launchd (scripts/start.sh) au branchement
-  du Twister ; se termine quand le Twister est débranché.
+  Point d'entrée. Lancé par le LaunchAgent (scripts/com.MFT.agent.plist)
+  au branchement du Twister ; se termine quand le Twister est débranché.
 \*----------------------------------------*/
 
 import { loadConfig } from "./common/config.js";

@@ -13,9 +13,10 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test test/*.test.js",
-    "setup": "./scripts/install.sh",
-    "remove": "./scripts/uninstall.sh",
-    "monitor": "node scripts/midi-monitor.js"
+    "setup": "bash ./scripts/install.sh",
+    "remove": "bash ./scripts/uninstall.sh",
+    "monitor": "node scripts/midi-monitor.js",
+    "doctor": "bash ./scripts/doctor.sh"
   },
   "author": "Vincent Evrard <vincent@ogre.be>",
   "license": "ISC",

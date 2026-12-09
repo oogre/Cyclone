@@ -7,18 +7,23 @@ Le Twister envoie seulement ses rotations (mode relatif) et ses clics. MFT inter
 ## Installation (macOS)
 
 ```sh
-npm run setup        # config dans ~/Documents/MFT, commande MFT, démon launchd
+npm run setup        # config, LaunchAgent qui lance MFT au branchement du Twister
 npm run remove       # désinstallation (la config est conservée)
+npm run doctor       # vérifie l'installation si le Twister ne déclenche plus MFT
 ```
 
+Aucun droit root n'est nécessaire. MFT est lancé par un **LaunchAgent** (`~/Library/LaunchAgents/com.MFT.plist`), donc dans votre session : c'est là que vit le serveur MIDI de macOS. Le plist est généré à l'installation à partir du modèle `scripts/com.MFT.agent.plist`. Relancez `npm run setup` si vous déplacez le dossier du projet ou si vous modifiez ce modèle.
+
 Pour le lancer à la main : `npm start` (ou `MFT_LOG_LEVEL=debug npm start` pour voir tous les messages MIDI).
-Logs du démon : `/tmp/MFT.stdout`, `/tmp/MFT.stderr`.
+Logs du LaunchAgent : `~/Library/Logs/MFT/MFT.stdout` et `MFT.stderr`, lisibles aussi dans l'app Console.
 
 Le Twister doit être configuré avec `config/base.mfs` (Midi Fighter Utility) : encodeurs en mode relatif `Enc 3FH/41H`.
 
 ## Configuration
 
-`~/Documents/MFT/conf.json` (ou le dossier indiqué par `MFT_CONFIG_DIR`). Modèle : `config/conf.json`.
+`~/Library/Application Support/MFT/conf.json` (ou le dossier indiqué par `MFT_CONFIG_DIR`). Modèle : `config/conf.json`. Pour l'ouvrir : `open ~/Library/Application\ Support/MFT`.
+
+La config n'est plus dans `~/Documents` : macOS protège ce dossier, et le démon lancé au branchement n'a pas le droit de le lire.
 Toutes les clés sont facultatives sauf `PANNELS`. Une erreur dans le fichier est signalée au démarrage, avec la clé en cause.
 
 | Clé | Défaut | Rôle |

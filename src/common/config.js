@@ -4,8 +4,11 @@
 
   Dossier de configuration, par ordre de priorité :
     1. variable d'environnement MFT_CONFIG_DIR
-    2. ~/Documents/MFT  (dossier personnel de l'utilisateur qui lance le
-       processus, lu dans le système : fonctionne aussi via sudo -u)
+    2. ~/Library/Application Support/MFT  (dossier personnel de l'utilisateur
+       qui lance le processus, lu dans le système, indépendamment de $HOME)
+
+  Pas ~/Documents : macOS protège ce dossier, et MFT lancé par launchd n'a
+  pas le droit de le lire (erreur EPERM), contrairement au Terminal.
 
   La configuration de l'utilisateur est fusionnée avec les valeurs par
   défaut ci-dessous, puis vérifiée. En cas d'erreur, le message dit
@@ -61,7 +64,7 @@ export const defaultConfigDir = () => {
   } catch {
     home = os.homedir();
   }
-  return path.join(home, "Documents", "MFT");
+  return path.join(home, "Library", "Application Support", "MFT");
 };
 
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -130,7 +133,13 @@ export const loadConfig = (directory = defaultConfigDir()) => {
   try {
     text = fs.readFileSync(file, "utf8");
   } catch (error) {
-    throw new ConfigError(file, [`impossible de lire le fichier (${error.code ?? error.message})`]);
+    const hint =
+      error.code === "EPERM"
+        ? " : dossier protégé par macOS (Documents, Bureau, Téléchargements...), placez la config ailleurs"
+        : error.code === "ENOENT"
+          ? " : lancez npm run setup"
+          : "";
+    throw new ConfigError(file, [`impossible de lire le fichier (${error.code ?? error.message})${hint}`]);
   }
   let raw;
   try {

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Modèle du LaunchAgent de MFT. Ne pas copier tel quel : scripts/install.sh
+  remplace __REPO__ et __LOGS__ par les vrais chemins et l'installe dans
+  ~/Library/LaunchAgents/com.MFT.plist.
+  LaunchAgent (et non LaunchDaemon) : MFT tourne dans la session de
+  l'utilisateur, là où vit le serveur MIDI de macOS, sans droits root.
+-->
+<plist version="1.0">
+	<dict>
+		<key>Label</key>
+			<string>com.MFT.program</string>
+		<key>ProgramArguments</key>
+			<array>
+				<!-- consomme l'événement USB pour que launchd ne relance pas MFT en boucle -->
+				<string>__REPO__/scripts/mac-device-connect-daemon/xpc_set_event_stream_handler</string>
+				<string>__REPO__/src/index.js</string>
+			</array>
+		<!-- pas de bridage par macOS : le timing des boucles reste régulier -->
+		<key>ProcessType</key>
+			<string>Interactive</string>
+		<key>StandardOutPath</key>
+			<string>__LOGS__/MFT.stdout</string>
+		<key>StandardErrorPath</key>
+			<string>__LOGS__/MFT.stderr</string>
+		<key>EnvironmentVariables</key>
+			<dict>
+				<key>PATH</key>
+				<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+			</dict>
+		<!-- lancement au branchement du Midi Fighter Twister (USB 9600:7) -->
+		<key>LaunchEvents</key>
+			<dict>
+				<key>com.apple.iokit.matching</key>
+				<dict>
+					<key>com.apple.device-attach</key>
+					<dict>
+						<key>idVendor</key>
+							<integer>9600</integer>
+						<key>idProduct</key>
+							<integer>7</integer>
+						<key>IOProviderClass</key>
+							<string>IOUSBDevice</string>
+						<key>IOMatchLaunchStream</key>
+							<true/>
+						<key>IOMatchStream</key>
+							<true/>
+					</dict>
+				</dict>
+			</dict>
+	</dict>
+</plist>

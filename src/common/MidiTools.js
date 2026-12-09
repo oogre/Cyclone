@@ -8,7 +8,13 @@
   - Si le port n'existe pas, un port virtuel du même nom est créé.
   - Toutes les valeurs envoyées sont validées (entiers 0..127, canal 0..15).
   - La liste des ports est interrogée avec des objets temporaires,
-    libérés aussitôt avec destroy() (avant : jamais libérés explicitement).
+    libérés aussitôt avec destroy().
+  - Un client MIDI permanent (keeper) est créé au premier accès et n'est
+    jamais libéré. Sur macOS, libérer le DERNIER client d'un processus peut
+    arrêter la connexion au serveur MIDI : toute création de client échoue
+    ensuite (erreur CoreMIDI -10833) et le programme plante. Ça arrivait au
+    démarrage via launchd, quand les objets temporaires étaient les seuls
+    clients du processus.
   - La librairie native est chargée à la demande et peut être remplacée
     par un faux périphérique (setMidiBackend) pour les tests.
 \*----------------------------------------*/
@@ -32,15 +38,21 @@ export const MIDI_MESSAGE = Object.freeze({
 });
 
 let backend = null;
+let keeper = null; // client MIDI permanent, jamais libéré (voir l'en-tête)
 const outputs = new Map();
 const inputs = new Map();
 
-const getBackend = () => (backend ??= require("@julusian/midi"));
+const getBackend = () => {
+  backend ??= require("@julusian/midi");
+  keeper ??= new backend.Input();
+  return backend;
+};
 
 /** Remplace la librairie MIDI (tests). Ferme les ports déjà ouverts. */
 export const setMidiBackend = (fake) => {
   closeAll();
   backend = fake;
+  keeper = null;
 };
 
 const dispose = (device) => {
